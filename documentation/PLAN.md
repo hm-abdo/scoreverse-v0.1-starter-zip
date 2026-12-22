@@ -128,9 +128,9 @@ score count matches, then keep the JSON as a backup. Ink files keep their presen
 
 | Table | Main columns | From |
 |---|---|---|
-| `scores` | id, title, composer, arranger, instrument, musical_key, difficulty, page_count, file_name, content_hash, is_favorite, date_added, last_opened | V0.2 |
-| `collections`, `collection_scores` | name; score, position | V0.2 |
-| `bookmarks` | score, page, label, kind (bookmark, section) | V0.2 |
+| `scores` | id, title, composer, arranger, instrument, musical_key, difficulty, page_count, file_name, is_favorite, date_added, last_opened | V0.2 |
+| `collections`, `collection_scores` | name; score | V0.2 |
+| `bookmarks` | score, page, label | V0.2 |
 | `setlists`, `setlist_items` | name, notes; score or song, position | V0.3 |
 | `songs` | title, artist, key, capo, body (ChordPro text), style, linked score | V0.4 |
 | `media` | score or song, kind (recording, audio, video), file_name, duration | V0.5 |
