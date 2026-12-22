@@ -1,1 +1,67 @@
-# scoreverse-v0.1-starter-zip
+# SCOREVERSE
+
+*Your Music. Your Scores. Your Performance. One Intelligent Space.*
+
+An independent, offline-first sheet-music app for iPad. Current version: **0.1.0**
+(import PDFs, read them, annotate each page, find everything again after a relaunch).
+
+See [documentation/STATUS.md](documentation/STATUS.md) for what is implemented, tested
+and planned, and [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built.
+
+## Run it (first time)
+
+You need a Mac with a current version of Xcode, Apple's free app for building iPad apps.
+
+1. Install **Xcode** from the Mac App Store and open it once. If it offers extra
+   components, install the **iOS** one: it contains the iPad simulator.
+2. Install **Homebrew**, a tool that installs developer tools, from <https://brew.sh>.
+3. Open the **Terminal** app and install XcodeGen, which creates the Xcode project
+   file from `project.yml`:
+
+   ```bash
+   brew install xcodegen
+   ```
+
+4. Download the project and open it in Xcode:
+
+   ```bash
+   git clone https://github.com/hm-abdo/scoreverse-v0.1-starter-zip.git
+   cd scoreverse-v0.1-starter-zip/apps/ios
+   xcodegen generate
+   open SCOREVERSE.xcodeproj
+   ```
+
+5. At the top of the Xcode window, choose the **SCOREVERSE** scheme and any **iPad** simulator.
+6. Press **⌘R** to run the app, or **⌘U** to run the simulator tests.
+
+Run `xcodegen generate` again whenever source files are added, moved or removed.
+
+**On a real iPad:** connect it, choose the *SCOREVERSE* target → *Signing & Capabilities*,
+tick *Automatically manage signing* and pick your Apple ID as the team. If Xcode says the
+bundle identifier is taken, change `com.scoreverse.ios` in `project.yml` to one of your own
+and generate again.
+
+**A PDF in the simulator:** drag a PDF from the Mac onto the simulator window and save it to
+*On My iPad*. It then appears in the app's import window.
+
+## Core tests only
+
+```bash
+swift test --package-path apps/ios/Core
+```
+
+## V0.1 acceptance test
+
+1. Launch SCOREVERSE on an iPad or iPad simulator.
+2. Tap **+** and choose a PDF with several pages.
+3. Check that it appears in the library with the right page count.
+4. Open it.
+5. Scroll, and use the arrows at the top; the page number should follow.
+6. Tap the pencil and draw on pages 1 and 2. Zoom: the ink should stay in place on the music.
+7. Tap the pencil again to stop. There is no Save button; saving is automatic.
+8. Close the app completely (swipe it away in the app switcher).
+9. Reopen the app and the score.
+10. Check that the ink on both pages is still there and in the same place.
+
+Also worth checking on a real iPad: with **Settings → Draw with finger** off, Apple Pencil
+draws while a finger scrolls; undo works from the pen palette; rotating keeps ink aligned.
