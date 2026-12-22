@@ -4,45 +4,46 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject private var library: ScoreLibraryStore
+    @AppStorage(SettingsKey.librarySort) private var sort = LibraryQuery.Sort.dateAdded
+    @State private var query = LibraryQuery()
     @State private var showingImporter = false
     @State private var scoreToDelete: ScoreDocument?
+    @State private var scoreToEdit: ScoreDocument?
 
-    private let columns = [GridItem(.adaptive(minimum: 190), spacing: 18)]
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 18, alignment: .top)]
+
+    private var visibleScores: [ScoreDocument] {
+        var query = query
+        query.sort = sort
+        return query.apply(to: library.scores, collections: library.collections)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    header
+                VStack(alignment: .leading, spacing: 20) {
                     if library.scores.isEmpty {
                         emptyState
                     } else {
-                        grid
+                        CollectionBar(scope: $query.scope)
+                        if visibleScores.isEmpty { noMatches } else { grid }
                     }
                 }
-                .padding(28)
+                .padding()
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("SCOREVERSE")
-            .navigationDestination(for: ScoreDocument.self) { score in
-                ScoreReaderView(
-                    score: score,
-                    fileURL: library.fileURL(for: score),
-                    annotations: library.annotations
-                )
-                .onAppear { library.markOpened(score) }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if library.isImporting {
-                        ProgressView()
-                    } else {
-                        Button { showingImporter = true } label: {
-                            Label("Import PDF", systemImage: "plus")
-                        }
-                    }
+            .navigationTitle("Library")
+            .searchable(text: $query.text, prompt: "Title, composer, instrument…")
+            .navigationDestination(for: UUID.self) { id in
+                if let score = library.score(id) {
+                    ScoreReaderView(
+                        score: score,
+                        fileURL: library.fileURL(for: score),
+                        annotations: library.annotations
+                    )
                 }
             }
+            .toolbar { controls }
             .fileImporter(
                 isPresented: $showingImporter,
                 allowedContentTypes: [.pdf],
@@ -55,50 +56,62 @@ struct LibraryView: View {
                     library.notice = .init(title: "Import failed", message: error.localizedDescription)
                 }
             }
-            .alert("Delete this score?", isPresented: isPresent($scoreToDelete), presenting: scoreToDelete) { score in
+            .sheet(item: $scoreToEdit) { ScoreDetailsView(score: $0) }
+            .alert("Delete this score?", isPresented: .isPresent($scoreToDelete), presenting: scoreToDelete) { score in
                 Button("Delete", role: .destructive) { library.delete(score) }
                 Button("Cancel", role: .cancel) {}
             } message: { score in
-                Text("“\(score.title)” and its annotations will be removed from this iPad.")
+                Text("“\(score.title)” and its annotations will be removed from this device.")
             }
         }
-        .alert(library.notice?.title ?? "", isPresented: isPresent($library.notice), presenting: library.notice) { _ in
+        .alert(library.notice?.title ?? "", isPresented: .isPresent($library.notice), presenting: library.notice) { _ in
             Button("OK", role: .cancel) {}
         } message: { notice in
             Text(notice.message)
         }
     }
 
-    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    @ToolbarContentBuilder
+    private var controls: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                Picker("Sort by", selection: $sort) {
+                    ForEach(LibraryQuery.Sort.allCases) { Text($0.label).tag($0) }
+                }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+            if library.isImporting {
+                ProgressView()
+            } else {
+                Button { showingImporter = true } label: {
+                    Label("Import PDF", systemImage: "plus")
+                }
+            }
+        }
     }
 
     private var grid: some View {
-        LazyVGrid(columns: columns, spacing: 18) {
-            ForEach(library.scores) { score in
-                NavigationLink(value: score) { ScoreCard(score: score) }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button(role: .destructive) { scoreToDelete = score } label: {
-                            Label("Delete score", systemImage: "trash")
-                        }
+        LazyVGrid(columns: columns, spacing: 24) {
+            ForEach(visibleScores) { score in
+                NavigationLink(value: score.id) {
+                    ScoreCard(score: score, fileURL: library.fileURL(for: score))
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button { library.toggleFavorite(score) } label: {
+                        Label(
+                            score.isFavorite ? "Remove from favorites" : "Add to favorites",
+                            systemImage: score.isFavorite ? "star.slash" : "star"
+                        )
                     }
+                    Button { scoreToEdit = score } label: { Label("Edit details", systemImage: "info.circle") }
+                    Button(role: .destructive) { scoreToDelete = score } label: {
+                        Label("Delete score", systemImage: "trash")
+                    }
+                }
             }
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Your Music. Your Scores.\nYour Performance.")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-            HStack(spacing: 10) {
-                Label("\(library.scores.count) scores", systemImage: "music.note.list")
-                Label("Stored on this iPad", systemImage: "ipad")
-            }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var emptyState: some View {
@@ -113,46 +126,83 @@ struct LibraryView: View {
         }
         .frame(minHeight: 320)
     }
+
+    @ViewBuilder
+    private var noMatches: some View {
+        if query.text.isEmpty {
+            ContentUnavailableView(
+                "No scores here yet",
+                systemImage: "music.note.list",
+                description: Text("Touch and hold a score in All to add it to favorites or a collection.")
+            )
+        } else {
+            ContentUnavailableView.search(text: query.text)
+        }
+    }
 }
 
 private struct ScoreCard: View {
     let score: ScoreDocument
+    private let thumbnailer: PageThumbnailer
+
+    init(score: ScoreDocument, fileURL: URL) {
+        self.score = score
+        thumbnailer = PageThumbnailer(url: fileURL)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(LinearGradient(
-                        colors: [.indigo.opacity(0.75), .blue.opacity(0.25)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ))
-                Image(systemName: "doc.richtext")
-                    .font(.system(size: 48, weight: .light))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .accessibilityHidden(true)
-            }
-            .frame(height: 150)
+        VStack(alignment: .leading, spacing: 6) {
+            PageThumbnail(thumbnailer: thumbnailer, pageIndex: 0)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                .frame(maxWidth: .infinity)
+                .frame(height: 210)
+                .overlay(alignment: .topTrailing) {
+                    if score.isFavorite {
+                        Image(systemName: "star.fill")
+                            .foregroundStyle(.yellow)
+                            .padding(6)
+                            .background(.black.opacity(0.6), in: Circle())
+                            .accessibilityLabel("Favorite")
+                    }
+                }
             Text(score.title)
                 .font(.headline)
                 .lineLimit(2)
+            if !score.composer.isEmpty {
+                Text(score.composer).font(.subheadline).lineLimit(1)
+            }
             Text(details)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     private var details: String {
         var parts: [String] = []
         if let pages = score.pageCount { parts.append(pages == 1 ? "1 page" : "\(pages) pages") }
-        if let opened = score.lastOpened {
-            parts.append("Opened \(opened.formatted(date: .abbreviated, time: .shortened))")
-        } else {
-            parts.append("Added \(score.dateAdded.formatted(date: .abbreviated, time: .omitted))")
-        }
+        if !score.musicalKey.isEmpty { parts.append(score.musicalKey) }
+        if let level = score.difficulty { parts.append("Level \(level)") }
         return parts.joined(separator: " · ")
+    }
+}
+
+private extension LibraryQuery.Sort {
+    var label: String {
+        switch self {
+        case .dateAdded: return "Date added"
+        case .lastOpened: return "Last opened"
+        case .title: return "Title"
+        case .composer: return "Composer"
+        }
+    }
+}
+
+extension Binding where Value == Bool {
+    /// True while an optional has a value; setting it to false clears the optional.
+    static func isPresent<Wrapped>(_ value: Binding<Wrapped?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
     }
 }

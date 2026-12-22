@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import ScoreverseCore
 
-/// The library as the screens see it. File rules live in ScoreverseCore.
+/// The library as the screens see it. File and database rules live in ScoreverseCore.
 @MainActor
 final class ScoreLibraryStore: ObservableObject {
     struct Notice: Equatable {
@@ -11,33 +11,48 @@ final class ScoreLibraryStore: ObservableObject {
     }
 
     @Published private(set) var scores: [ScoreDocument] = []
+    @Published private(set) var collections: [ScoreCollection] = []
     @Published private(set) var isImporting = false
     @Published var notice: Notice?
 
     let annotations: AnnotationStore
-    private let repository: LibraryRepository
     private let importer: ScoreImporter
-    /// False when the index could not be read, so we never save over it.
-    private var isLoaded = false
+    /// Nil when the library could not be opened; nothing is written in that case.
+    private var repository: LibraryRepository?
 
     init(directory: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]) {
-        repository = LibraryRepository(directory: directory)
         annotations = AnnotationStore(directory: directory)
         importer = ScoreImporter(directory: directory, inspector: PDFKitInspector())
-        load()
+        do {
+            let repository = try LibraryRepository(directory: directory)
+            self.repository = repository
+            try reload()
+            if let backup = repository.damagedIndexBackup {
+                notice = Notice(
+                    title: "Library repaired",
+                    message: "The library list was damaged and has been rebuilt from your PDFs. The damaged file was kept as \(backup)."
+                )
+            }
+        } catch {
+            repository = nil
+            notice = Notice(title: "Library could not be opened", message: error.localizedDescription)
+        }
+    }
+
+    func score(_ id: UUID) -> ScoreDocument? {
+        scores.first { $0.id == id }
     }
 
     func fileURL(for score: ScoreDocument) -> URL {
-        repository.fileURL(for: score)
+        importer.directory.appendingPathComponent(score.fileName)
     }
+
+    // MARK: Scores
 
     /// Imports every file it can and reports the ones it could not.
     func importPDFs(from urls: [URL]) async {
         guard !isImporting else { return }
-        guard isLoaded else {
-            notice = Notice(title: "Import unavailable", message: "The library could not be opened. Close and reopen SCOREVERSE, then try again.")
-            return
-        }
+        guard let repository else { return reportUnavailable() }
         isImporting = true
         defer { isImporting = false }
 
@@ -50,11 +65,12 @@ final class ScoreLibraryStore: ObservableObject {
                     try Self.importFile(at: url, using: importer)
                 }.value
                 do {
-                    try update([score] + scores)
+                    try repository.insert(score)
                 } catch {
                     try? repository.removeFile(for: score)
                     throw error
                 }
+                try reload()
             } catch {
                 failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
             }
@@ -65,48 +81,89 @@ final class ScoreLibraryStore: ObservableObject {
     }
 
     func markOpened(_ score: ScoreDocument) {
-        guard let index = scores.firstIndex(where: { $0.id == score.id }) else { return }
-        var updated = scores
-        updated[index].lastOpened = Date()
-        do { try update(updated) } catch { report(error, title: "Library not saved") }
+        var updated = score
+        updated.lastOpened = Date()
+        change("Library not saved") { try $0.update(updated) }
+    }
+
+    func toggleFavorite(_ score: ScoreDocument) {
+        var updated = score
+        updated.isFavorite.toggle()
+        change("Library not saved") { try $0.update(updated) }
+    }
+
+    func saveDetails(_ score: ScoreDocument, collectionIDs: Set<UUID>) {
+        change("Details not saved") { try $0.update(score, collectionIDs: collectionIDs) }
     }
 
     func delete(_ score: ScoreDocument) {
-        do {
-            // Index first: if this fails, the score and its files stay intact.
-            try update(scores.filter { $0.id != score.id })
-            try repository.removeFile(for: score)
+        let annotations = self.annotations
+        change("Score not fully deleted") {
+            // Library first: if this fails, the score and its files stay intact.
+            try $0.delete(scoreID: score.id)
+            try $0.removeFile(for: score)
             try annotations.removeAll(scoreID: score.id)
-        } catch {
-            report(error, title: "Score not fully deleted")
         }
     }
 
-    private func load() {
+    // MARK: Collections
+
+    func createCollection(named name: String) {
+        change("Collection not created") { try $0.createCollection(named: name) }
+    }
+
+    func renameCollection(_ collection: ScoreCollection, to name: String) {
+        change("Collection not renamed") { try $0.renameCollection(collection.id, to: name) }
+    }
+
+    func deleteCollection(_ collection: ScoreCollection) {
+        change("Collection not deleted") { try $0.deleteCollection(collection.id) }
+    }
+
+    // MARK: Bookmarks
+
+    func bookmarks(for scoreID: UUID) -> [Bookmark] {
         do {
-            let result = try repository.load()
-            scores = result.scores
-            isLoaded = true
-            if let backup = result.damagedIndexBackup {
-                notice = Notice(
-                    title: "Library repaired",
-                    message: "The library list was damaged and has been rebuilt from your PDFs. The damaged file was kept as \(backup)."
-                )
-            }
+            return try repository?.bookmarks(scoreID: scoreID) ?? []
         } catch {
-            report(error, title: "Library could not be opened")
+            notice = Notice(title: "Bookmarks could not be read", message: error.localizedDescription)
+            return []
         }
     }
 
-    /// Saves first, then shows, so the screen never claims more than the disk holds.
-    private func update(_ newScores: [ScoreDocument]) throws {
-        guard isLoaded else { throw CocoaError(.fileReadUnknown) }
-        try repository.save(newScores)
-        scores = newScores
+    func setBookmark(scoreID: UUID, pageIndex: Int, label: String) {
+        change("Bookmark not saved") { try $0.setBookmark(scoreID: scoreID, pageIndex: pageIndex, label: label) }
     }
 
-    private func report(_ error: Error, title: String) {
-        notice = Notice(title: title, message: error.localizedDescription)
+    func deleteBookmark(_ bookmark: Bookmark) {
+        change("Bookmark not removed") { try $0.deleteBookmark(bookmark.id) }
+    }
+
+    // MARK: Helpers
+
+    /// Makes a change, then shows what is really stored, even if the change failed part-way.
+    private func change(_ failureTitle: String, _ work: (LibraryRepository) throws -> Void) {
+        guard let repository else { return reportUnavailable() }
+        do {
+            defer { try? reload() }
+            try work(repository)
+        } catch {
+            notice = Notice(title: failureTitle, message: error.localizedDescription)
+        }
+    }
+
+    private func reload() throws {
+        guard let repository else { return }
+        let (scores, collections) = (try repository.scores(), try repository.collections())
+        self.scores = scores
+        self.collections = collections
+    }
+
+    private func reportUnavailable() {
+        notice = Notice(
+            title: "Library unavailable",
+            message: "The library could not be opened. Close and reopen SCOREVERSE, then try again."
+        )
     }
 
     /// Files picked outside the app need permission (security scope), and

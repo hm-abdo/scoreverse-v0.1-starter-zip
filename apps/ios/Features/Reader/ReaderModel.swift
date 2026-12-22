@@ -32,7 +32,10 @@ final class ReaderModel: ObservableObject {
     }
 
     func turnPage(by offset: Int) {
-        let target = pageIndex + offset
+        go(toPage: pageIndex + offset)
+    }
+
+    func go(toPage target: Int) {
         guard (0..<pageCount).contains(target), let page = document?.page(at: target) else { return }
         pdfView?.go(to: page)
     }

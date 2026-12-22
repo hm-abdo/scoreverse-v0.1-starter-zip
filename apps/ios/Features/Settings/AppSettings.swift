@@ -3,6 +3,7 @@ import SwiftUI
 enum SettingsKey {
     static let appearance = "appearance"
     static let drawWithFinger = "drawWithFinger"
+    static let librarySort = "librarySort"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {
@@ -12,7 +13,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .system: return "Match iPad"
+        case .system: return "Match device"
         case .light: return "Light"
         case .dark: return "Dark"
         }

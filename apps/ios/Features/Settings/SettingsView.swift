@@ -25,7 +25,7 @@ struct SettingsView: View {
                     Text("Turn this off if you use Apple Pencil: your finger then scrolls the score while you annotate.")
                 }
                 Section("About") {
-                    LabeledContent("Scores on this iPad", value: "\(library.scores.count)")
+                    LabeledContent("Scores on this device", value: "\(library.scores.count)")
                     LabeledContent("Version", value: version)
                 }
             }

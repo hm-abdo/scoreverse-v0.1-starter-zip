@@ -1,7 +1,8 @@
 name: iOS
 on:
   push:
-    branches: [main]
+    branches: [main, v0.2]
+    paths-ignore: ["documentation/**", "**/*.md"]
   pull_request:
 
 permissions:
@@ -10,16 +11,33 @@ permissions:
 jobs:
   test:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Core tests
         run: swift test --package-path apps/ios/Core
       - name: Generate Xcode project
         run: brew install xcodegen && cd apps/ios && xcodegen generate
-      - name: Build app and run simulator tests
+      - name: Build
         working-directory: apps/ios
         run: |
-          DEVICE=$(xcrun simctl list devices available | grep 'iPad' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)
-          xcodebuild test -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
-            -destination "platform=iOS Simulator,id=$DEVICE" CODE_SIGNING_ALLOWED=NO
+          xcodebuild build-for-testing -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Test on iPad and iPhone
+        working-directory: apps/ios
+        run: |
+          pick() { xcrun simctl list devices available | grep "$1" | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1; }
+          xcodebuild test-without-building -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
+            -derivedDataPath build -resultBundlePath build/result.xcresult \
+            -destination "platform=iOS Simulator,id=$(pick iPad)" \
+            -destination "platform=iOS Simulator,id=$(pick iPhone)"
+      - name: Export screenshots
+        if: always()
+        working-directory: apps/ios
+        run: xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: apps/ios/build/screenshots
+          if-no-files-found: ignore
