@@ -27,8 +27,6 @@ builds, those tests pass, and the acceptance test in the README passes on an iPa
 
 ## Next
 
-- **V0.2 Reader engine:** thumbnails, full-screen mode, search, sorting, favourites, collections,
-  metadata editing, large-PDF performance. (Per-page ink and its persistence came early, in V0.1,
-  because the acceptance test depends on them.)
-- **V0.3 Performance:** setlists, Bluetooth pedals, metronome, practice tools.
-- **V0.4 Cloud** · **V0.5 AI music** · **V0.6 Collaboration** · **V1.0 Release**
+V0.2: SQLite library index, metadata, search, favourites, collections, thumbnails, bookmarks,
+full screen, iPhone layout. The full roadmap to V1.0 is in [PLAN.md](PLAN.md). (Per-page ink and
+its persistence came early, in V0.1, because the acceptance test depends on them.)

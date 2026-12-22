@@ -6,7 +6,8 @@ An independent, offline-first sheet-music app for iPad. Current version: **0.1.0
 (import PDFs, read them, annotate each page, find everything again after a relaunch).
 
 See [documentation/STATUS.md](documentation/STATUS.md) for what is implemented, tested
-and planned, and [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built.
+and planned, [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built, and
+[documentation/PLAN.md](documentation/PLAN.md) for the road to V1.0.
 
 ## Run it (first time)
 
