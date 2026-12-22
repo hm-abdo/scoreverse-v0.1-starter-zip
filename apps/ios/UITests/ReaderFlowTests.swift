@@ -101,7 +101,8 @@ final class ReaderFlowTests: XCTestCase {
         tap(app.buttons["All"])
 
         let search = app.searchFields.firstMatch
-        if !search.waitForExistence(timeout: 3) { app.swipeDown() }
+        // iPad shows a search button that opens the field; iPhone shows the field itself.
+        if !search.waitForExistence(timeout: 3) { tap(app.navigationBars.buttons["Search"]) }
         tap(search)
         search.typeText("faure")
         XCTAssertTrue(button(containing: "Après un rêve").waitForExistence(timeout: 10))
