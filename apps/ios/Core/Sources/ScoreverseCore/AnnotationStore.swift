@@ -61,6 +61,16 @@ public struct AnnotationStore: Sendable {
         try JSONEncoder().encode(annotation).write(to: url, options: .atomic)
     }
 
+    /// Indexes of the pages that have ink.
+    public func annotatedPages(scoreID: UUID) -> Set<Int> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder(scoreID).path)) ?? []
+        return Set(names.compactMap { name in
+            guard name.hasPrefix("page-"), name.hasSuffix(".json"),
+                  let number = Int(name.dropFirst(5).dropLast(5)), number > 0 else { return nil }
+            return number - 1
+        })
+    }
+
     public func removeAll(scoreID: UUID) throws {
         // The second path is the single-file format of the original starter.
         for url in [folder(scoreID), root.appendingPathComponent("\(scoreID.uuidString).drawing")]

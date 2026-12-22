@@ -32,60 +32,198 @@ class TemporaryFolderTestCase: XCTestCase {
 }
 
 final class LibraryRepositoryTests: TemporaryFolderTestCase {
-    private var repository: LibraryRepository { LibraryRepository(directory: library) }
     private var importer: ScoreImporter { ScoreImporter(directory: library, inspector: StubInspector()) }
-    private var index: URL { library.appendingPathComponent(LibraryRepository.indexFileName) }
+    private var database: URL { library.appendingPathComponent(LibraryRepository.databaseFileName) }
+    private var v01Index: URL { library.appendingPathComponent(LibraryRepository.v01IndexFileName) }
+    private func open() throws -> LibraryRepository { try LibraryRepository(directory: library) }
+
+    private func writeV01Library(_ entries: [(id: UUID, title: String, file: String)]) throws {
+        for entry in entries { try Data().write(to: library.appendingPathComponent(entry.file)) }
+        let json = entries.map {
+            "{\"id\":\"\($0.id)\",\"title\":\"\($0.title)\",\"fileName\":\"\($0.file)\",\"dateAdded\":750000000,\"lastOpened\":760000000}"
+        }
+        try Data("[\(json.joined(separator: ","))]".utf8).write(to: v01Index)
+    }
 
     func testNewLibraryIsEmpty() throws {
-        XCTAssertEqual(try repository.load(), LibraryLoadResult(scores: [], damagedIndexBackup: nil))
+        let repository = try open()
+        XCTAssertEqual(try repository.scores(), [])
+        XCTAssertNil(repository.damagedIndexBackup)
     }
 
-    func testScoresSurviveRelaunch() throws {
-        var score = try importer.importFile(at: makeSource())
-        score.lastOpened = Date(timeIntervalSinceReferenceDate: 1000)
-        try repository.save([score])
-        XCTAssertEqual(try LibraryRepository(directory: library).load().scores, [score])
+    func testEveryDetailSurvivesRelaunch() throws {
+        var score = try importer.importFile(at: makeSource("L'été; DROP TABLE.pdf"))
+        score.dateAdded = Date(timeIntervalSince1970: 1_700_000_000)
+        try open().insert(score)
+        score.composer = "Fauré"
+        score.arranger = "A"
+        score.instrument = "Piano"
+        score.musicalKey = "F♯ minor"
+        score.difficulty = 4
+        score.isFavorite = true
+        score.lastOpened = Date(timeIntervalSince1970: 1_700_000_500)
+        try open().update(score)
+        XCTAssertEqual(try open().scores(), [score])
     }
 
-    func testLoadsIndexWrittenByOriginalStarter() throws {
-        let name = "0F0E0D0C-0B0A-0908-0706-050403020100-Etude.pdf"
-        try Data().write(to: library.appendingPathComponent(name))
-        let json = """
-        [{"id":"11111111-2222-3333-4444-555555555555","title":"Etude","fileName":"\(name)","dateAdded":750000000}]
-        """
-        try Data(json.utf8).write(to: index)
-        let score = try XCTUnwrap(repository.load().scores.first)
-        XCTAssertEqual(score.title, "Etude")
-        XCTAssertNil(score.pageCount)
+    func testV01LibraryIsMigratedOnceAndKept() throws {
+        let entries = [(UUID(), "Etude", "\(UUID())-Etude.pdf"), (UUID(), "Valse", "\(UUID())-Valse.pdf")]
+        try writeV01Library(entries.map { (id: $0.0, title: $0.1, file: $0.2) })
+        let original = try Data(contentsOf: v01Index)
+
+        let first = try open()
+        let scores = try first.scores()
+        XCTAssertEqual(Set(scores.map(\.id)), Set(entries.map(\.0)), "Ids must not change: ink is filed under them")
+        XCTAssertEqual(scores.first?.dateAdded, Date(timeIntervalSinceReferenceDate: 750_000_000))
+        XCTAssertEqual(scores.first?.lastOpened, Date(timeIntervalSinceReferenceDate: 760_000_000))
+        XCTAssertEqual(try Data(contentsOf: v01Index), original)
+
+        try first.delete(scoreID: entries[0].0)
+        XCTAssertEqual(try open().scores().map(\.title), ["Valse"], "Deleted scores must not come back")
     }
 
-    func testDamagedIndexIsKeptAndLibraryRebuiltWithSameIDs() throws {
+    func testInterruptedMigrationCanBeRepeated() throws {
+        // A folder in place of the index makes reading it fail half-way through.
+        try FileManager.default.createDirectory(at: v01Index, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try open())
+        try FileManager.default.removeItem(at: v01Index)
+        try writeV01Library([(id: UUID(), title: "Etude", file: "\(UUID())-Etude.pdf")])
+        XCTAssertEqual(try open().scores().map(\.title), ["Etude"])
+    }
+
+    func testDamagedV01IndexIsRebuiltFromPDFs() throws {
         let score = try importer.importFile(at: makeSource())
-        let garbage = Data("{ not json".utf8)
-        try garbage.write(to: index)
+        try Data("{ not json".utf8).write(to: v01Index)
+        let repository = try open()
+        XCTAssertEqual(try repository.scores().map(\.id), [score.id])
+        XCTAssertNotNil(repository.damagedIndexBackup)
+        XCTAssertNil(try open().damagedIndexBackup, "Reported once only")
+    }
 
-        let result = try repository.load()
-        XCTAssertEqual(result.scores.map(\.id), [score.id])
-        XCTAssertEqual(result.scores.map(\.title), ["Clair de lune"])
-        let backup = try XCTUnwrap(result.damagedIndexBackup)
+    func testDamagedDatabaseIsKeptAndRebuiltWithSameIDs() throws {
+        let old = UUID()
+        try writeV01Library([(id: old, title: "Etude", file: "\(UUID())-Etude.pdf")])
+        let new = try importer.importFile(at: makeSource())
+        try open().insert(new)
+        let garbage = Data(repeating: 0x41, count: 8192)
+        try garbage.write(to: database)
+
+        let repository = try open()
+        XCTAssertEqual(Set(try repository.scores().map(\.id)), [old, new.id])
+        let backup = try XCTUnwrap(repository.damagedIndexBackup)
         XCTAssertEqual(try Data(contentsOf: library.appendingPathComponent(backup)), garbage)
-
-        let second = try repository.load()
-        XCTAssertNil(second.damagedIndexBackup, "The rebuilt index should load normally next time")
-        XCTAssertEqual(second.scores.map(\.id), [score.id])
+        XCTAssertNil(try open().damagedIndexBackup)
     }
 
-    func testUnreadableIndexThrowsInsteadOfLookingEmpty() throws {
-        try FileManager.default.createDirectory(at: index, withIntermediateDirectories: true)
-        XCTAssertThrowsError(try repository.load())
+    func testDatabaseFromNewerVersionIsLeftAlone() throws {
+        _ = try open()
+        try SQLiteConnection(path: database.path).execute("PRAGMA user_version = 99")
+        let before = try Data(contentsOf: database)
+        XCTAssertThrowsError(try open()) { XCTAssertEqual($0 as? LibraryError, .madeByNewerVersion) }
+        XCTAssertEqual(try Data(contentsOf: database), before)
     }
 
-    func testScoresWhosePDFIsGoneAreNotListed() throws {
+    func testScoreIsHiddenWhileItsFileIsMissing() throws {
         let score = try importer.importFile(at: makeSource())
-        try repository.save([score])
+        let repository = try open()
+        try repository.insert(score)
+        let contents = try Data(contentsOf: repository.fileURL(for: score))
         try repository.removeFile(for: score)
-        XCTAssertEqual(try repository.load().scores, [])
         XCTAssertNoThrow(try repository.removeFile(for: score), "Removing twice is harmless")
+        XCTAssertEqual(try repository.scores(), [])
+        try contents.write(to: repository.fileURL(for: score))
+        XCTAssertEqual(try repository.scores().map(\.id), [score.id])
+    }
+
+    func testCollections() throws {
+        let a = try importer.importFile(at: makeSource()), b = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(a)
+        try repository.insert(b)
+        let recital = try repository.createCollection(named: "Recital")
+        let jazz = try repository.createCollection(named: "Jazz")
+        try repository.update(a, collectionIDs: [recital, jazz])
+        try repository.update(b, collectionIDs: [recital])
+        XCTAssertEqual(try repository.collections().map(\.name), ["Jazz", "Recital"])
+        XCTAssertEqual(try repository.collections().last?.scoreIDs, [a.id, b.id])
+
+        try repository.update(a, collectionIDs: [jazz])
+        try repository.delete(scoreID: b.id)
+        try repository.renameCollection(recital, to: "Concert")
+        XCTAssertEqual(try open().collections().first { $0.id == recital },
+                       ScoreCollection(id: recital, name: "Concert", scoreIDs: []))
+        try repository.deleteCollection(jazz)
+        XCTAssertEqual(try repository.scores().map(\.id), [a.id], "Deleting a collection keeps its scores")
+    }
+
+    func testFailedDetailsUpdateChangesNothing() throws {
+        var score = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(score)
+        score.title = "Changed"
+        XCTAssertThrowsError(try repository.update(score, collectionIDs: [UUID()]), "Unknown collection")
+        XCTAssertEqual(try repository.scores().map(\.title), ["Clair de lune"])
+    }
+
+    func testBookmarks() throws {
+        let score = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(score)
+        try repository.setBookmark(scoreID: score.id, pageIndex: 2, label: "Coda")
+        try repository.setBookmark(scoreID: score.id, pageIndex: 0, label: "Intro")
+        try repository.setBookmark(scoreID: score.id, pageIndex: 2, label: "Finale")
+        let bookmarks = try open().bookmarks(scoreID: score.id)
+        XCTAssertEqual(bookmarks.map(\.label), ["Intro", "Finale"])
+        try repository.deleteBookmark(bookmarks[0].id)
+        XCTAssertEqual(try repository.bookmarks(scoreID: score.id).map(\.pageIndex), [2])
+        try repository.delete(scoreID: score.id)
+        XCTAssertEqual(try repository.bookmarks(scoreID: score.id), [])
+    }
+}
+
+final class LibraryQueryTests: TemporaryFolderTestCase {
+    private func score(_ title: String, _ composer: String = "", added: Double = 0) -> ScoreDocument {
+        var score = ScoreDocument(title: title, fileName: title, dateAdded: Date(timeIntervalSince1970: added))
+        score.composer = composer
+        return score
+    }
+
+    func testSearchIgnoresCaseAccentsAndWordOrder() {
+        let scores = [score("Après un rêve", "Gabriel Fauré"), score("Requiem", "Mozart")]
+        var query = LibraryQuery()
+        query.text = " FAURE  reve "
+        XCTAssertEqual(query.apply(to: scores, collections: []).map(\.title), ["Après un rêve"])
+        query.text = "mozart faure"
+        XCTAssertEqual(query.apply(to: scores, collections: []), [])
+    }
+
+    func testScopes() {
+        var a = score("A")
+        a.isFavorite = true
+        let b = score("B")
+        let group = ScoreCollection(id: UUID(), name: "G", scoreIDs: [b.id])
+        var query = LibraryQuery()
+        query.scope = .favorites
+        XCTAssertEqual(query.apply(to: [a, b], collections: [group]), [a])
+        query.scope = .collection(group.id)
+        XCTAssertEqual(query.apply(to: [a, b], collections: [group]), [b])
+        query.scope = .collection(UUID())
+        XCTAssertEqual(query.apply(to: [a, b], collections: [group]), [])
+    }
+
+    func testSorting() {
+        var opened = score("b", added: 1)
+        opened.lastOpened = Date(timeIntervalSince1970: 50)
+        let scores = [opened, score("É", "Bach", added: 3), score("a", "Ärt", added: 2)]
+        func titles(_ sort: LibraryQuery.Sort) -> [String] {
+            var query = LibraryQuery()
+            query.sort = sort
+            return query.apply(to: scores, collections: []).map(\.title)
+        }
+        XCTAssertEqual(titles(.dateAdded), ["É", "a", "b"])
+        XCTAssertEqual(titles(.lastOpened), ["b", "a", "É"])
+        XCTAssertEqual(titles(.title), ["a", "b", "É"])
+        XCTAssertEqual(titles(.composer), ["a", "É", "b"])
     }
 }
 
@@ -153,6 +291,8 @@ final class AnnotationStoreTests: TemporaryFolderTestCase {
         XCTAssertEqual(try reopened.load(scoreID: a, pageIndex: 1), ink(2))
         XCTAssertEqual(try reopened.load(scoreID: b, pageIndex: 0), ink(3))
         XCTAssertNil(try reopened.load(scoreID: b, pageIndex: 1))
+        XCTAssertEqual(reopened.annotatedPages(scoreID: a), [0, 1])
+        XCTAssertEqual(reopened.annotatedPages(scoreID: UUID()), [])
     }
 
     func testSavingNilClearsOnlyThatPage() throws {

@@ -23,7 +23,7 @@ public protocol PDFInspecting: Sendable {
 /// Copies a PDF into the library folder and describes it.
 /// It does not touch the index: the caller adds the result to the library.
 public struct ScoreImporter: Sendable {
-    private let directory: URL
+    public let directory: URL
     private let inspector: any PDFInspecting
 
     public init(directory: URL, inspector: any PDFInspecting) {
