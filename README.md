@@ -1,82 +1,66 @@
-# SCOREVERSE V0.1 — iPad prototype
+# SCOREVERSE
 
-SCOREVERSE is an independent digital sheet-music workspace. This starter project implements the first local prototype: a PDF score library, PDF reader, and a first PencilKit annotation overlay.
+*Your Music. Your Scores. Your Performance. One Intelligent Space.*
 
-## Requirements
+An independent, offline-first sheet-music app for iPad. Current version: **0.1.0**
+(import PDFs, read them, annotate each page, find everything again after a relaunch).
 
-- macOS with a current Xcode release
-- iOS/iPadOS 17 or later
-- XcodeGen (used to generate the `.xcodeproj` from `project.yml`)
+See [documentation/STATUS.md](documentation/STATUS.md) for what is implemented, tested
+and planned, and [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built.
 
-## Quick start
+## Run it (first time)
 
-1. Install Xcode from the Mac App Store or https://developer.apple.com/xcode/.
-2. Open Terminal and install XcodeGen:
+You need a Mac with a current version of Xcode, Apple's free app for building iPad apps.
+
+1. Install **Xcode** from the Mac App Store and open it once. If it offers extra
+   components, install the **iOS** one: it contains the iPad simulator.
+2. Install **Homebrew**, a tool that installs developer tools, from <https://brew.sh>.
+3. Open the **Terminal** app and install XcodeGen, which creates the Xcode project
+   file from `project.yml`:
 
    ```bash
    brew install xcodegen
    ```
 
-3. Move into this folder:
+4. Type `cd ` (with a space), drag the `SCOREVERSE` folder onto the Terminal window, press Return, then:
 
    ```bash
-   cd SCOREVERSE-V0.1
-   ```
-
-4. Generate the Xcode project:
-
-   ```bash
+   cd apps/ios
    xcodegen generate
+   open SCOREVERSE.xcodeproj
    ```
 
-5. Open `SCOREVERSE.xcodeproj` in Xcode.
-6. Select an iPad simulator (or a connected iPad), choose the `SCOREVERSE` scheme, then press Run.
-7. In the app, choose **Import PDF**, select one or more PDF scores, and open a score.
+5. At the top of the Xcode window, choose the **SCOREVERSE** scheme and any **iPad** simulator.
+6. Press **⌘R** to run the app, or **⌘U** to run the simulator tests.
 
-## What works in this starter
+Run `xcodegen generate` again whenever source files are added, moved or removed.
 
-- Local PDF import through the iOS document picker
-- Multiple-file import
-- Local library metadata saved as JSON
-- PDF reading with PDFKit
-- A PencilKit drawing overlay
-- Saving the current drawing as a `.drawing` file in the app's Documents/Annotations folder
-- Deleting a score from the library
+**On a real iPad:** connect it, choose the *SCOREVERSE* target → *Signing & Capabilities*,
+tick *Automatically manage signing* and pick your Apple ID as the team. If Xcode says the
+bundle identifier is taken, change `com.scoreverse.ios` in `project.yml` to one of your own
+and generate again.
 
-## Known V0.1 limitations
+**A PDF in the simulator:** drag a PDF from the Mac onto the simulator window and save it to
+*On My iPad*. It then appears in the app's import window.
 
-- Annotation is currently a viewport overlay, not yet anchored to individual PDF pages. This is a deliberate first prototype shortcut; page-aware annotations are a V0.2 engineering task.
-- Annotation save is manual through the annotation tools sheet. Autosave and reopening a drawing are not yet implemented.
-- No cloud account, sync, collaboration, OMR, MusicXML, MIDI, setlists, or Bluetooth pedal mapping yet.
-- PDF files and metadata remain local to the app.
+## Core tests only
 
-## Suggested next engineering tasks
-
-1. Implement page-aware PDF annotations using PDFKit page overlay support.
-2. Persist and reload drawings automatically per score and page.
-3. Add a score detail/metadata editor.
-4. Add setlists and Bluetooth keyboard/pedal command mapping.
-5. Add unit tests for import, metadata persistence, and file deletion.
-
-## Project structure
-
-```text
-Sources/SCOREVERSE/
-├── App/
-│   └── SCOREVERSEApp.swift
-├── Models/
-│   └── ScoreDocument.swift
-├── Services/
-│   └── ScoreLibraryStore.swift
-├── Features/
-│   ├── Library/
-│   │   └── LibraryView.swift
-│   ├── Reader/
-│   │   └── ScoreReaderView.swift
-│   └── Annotations/
-└── Shared/
+```bash
+swift test --package-path apps/ios/Core
 ```
 
-## Bundle identifier
+## V0.1 acceptance test
 
-The starter uses `com.scoreverse.ios`. Change it in Xcode before distributing the app if that identifier is already in use or you own a different reverse-domain identifier.
+1. Launch SCOREVERSE on an iPad or iPad simulator.
+2. Tap **+** and choose a PDF with several pages.
+3. Check that it appears in the library with the right page count.
+4. Open it.
+5. Scroll, and use the arrows at the top; the page number should follow.
+6. Tap the pencil and draw on pages 1 and 2. Zoom: the ink should stay in place on the music.
+7. Tap the pencil again to stop. There is no Save button; saving is automatic.
+8. Close the app completely (swipe it away in the app switcher).
+9. Reopen the app and the score.
+10. Check that the ink on both pages is still there and in the same place.
+
+Also worth checking on a real iPad: with **Settings → Draw with finger** off, Apple Pencil
+draws while a finger scrolls; undo works from the pen palette; rotating keeps ink aligned.

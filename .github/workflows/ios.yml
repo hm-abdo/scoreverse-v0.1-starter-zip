@@ -1,0 +1,25 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: swift test --package-path apps/ios/Core
+      - name: Generate Xcode project
+        run: brew install xcodegen && cd apps/ios && xcodegen generate
+      - name: Build app and run simulator tests
+        working-directory: apps/ios
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep 'iPad' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)
+          xcodebuild test -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
+            -destination "platform=iOS Simulator,id=$DEVICE" CODE_SIGNING_ALLOWED=NO
