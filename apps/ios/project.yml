@@ -1,0 +1,53 @@
+name: SCOREVERSE
+options:
+  bundleIdPrefix: com.scoreverse
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  ScoreverseCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "2"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  SCOREVERSE:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Features
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.scoreverse.ios
+        PRODUCT_NAME: SCOREVERSE
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_KEY_CFBundleDisplayName: SCOREVERSE
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+    dependencies:
+      - package: ScoreverseCore
+  SCOREVERSETests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: SCOREVERSE
+      - package: ScoreverseCore
+schemes:
+  SCOREVERSE:
+    build:
+      targets:
+        SCOREVERSE: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SCOREVERSETests
