@@ -31,6 +31,12 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(button(containing: text).waitForExistence(timeout: 10), text, file: file, line: line)
     }
 
+    /// The list needs a moment to update, so an immediate check would be unreliable.
+    private func waitUntilGone(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: button(containing: text))
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "\(text) still shown", file: file, line: line)
+    }
+
     func testInkBookmarksAndPagesSurviveRelaunch() {
         XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 10))
         capture("01-library")
@@ -91,7 +97,7 @@ final class ReaderFlowTests: XCTestCase {
 
         tap(app.buttons["Recital"])
         XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 10))
-        XCTAssertFalse(button(containing: "Après un rêve").exists)
+        waitUntilGone("Après un rêve")
         tap(app.buttons["All"])
 
         let search = app.searchFields.firstMatch
@@ -99,7 +105,7 @@ final class ReaderFlowTests: XCTestCase {
         tap(search)
         search.typeText("faure")
         XCTAssertTrue(button(containing: "Après un rêve").waitForExistence(timeout: 10))
-        XCTAssertFalse(button(containing: "Prelude in C").exists)
+        waitUntilGone("Prelude in C")
         capture("08-search")
     }
 }

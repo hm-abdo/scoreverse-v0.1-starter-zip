@@ -23,6 +23,19 @@ jobs:
         run: |
           xcodebuild build-for-testing -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Package app
+        working-directory: apps/ios
+        run: |
+          mkdir -p build/app/Payload
+          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/SCOREVERSE.app build/app/SCOREVERSE-simulator.zip
+          xcodebuild build -project SCOREVERSE.xcodeproj -scheme SCOREVERSE -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO
+          cp -R build/device/Build/Products/Release-iphoneos/SCOREVERSE.app build/app/Payload/
+          cd build/app && zip -qr SCOREVERSE-unsigned.ipa Payload && rm -r Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCOREVERSE-app
+          path: apps/ios/build/app
       - name: Test on iPad and iPhone
         working-directory: apps/ios
         run: |
@@ -31,6 +44,10 @@ jobs:
             -derivedDataPath build -resultBundlePath build/result.xcresult \
             -destination "platform=iOS Simulator,id=$(pick iPad)" \
             -destination "platform=iOS Simulator,id=$(pick iPhone)"
+      - name: Explain failures
+        if: failure()
+        working-directory: apps/ios
+        run: xcrun xcresulttool get test-results summary --path build/result.xcresult
       - name: Export screenshots
         if: always()
         working-directory: apps/ios
