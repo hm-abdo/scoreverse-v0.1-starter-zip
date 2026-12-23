@@ -10,6 +10,11 @@ struct SongView: View {
     @State private var showingStyle = false
     @State private var shared: SharedFile?
 
+    private var subtitle: String {
+        let capo = song.capo.flatMap { $0 > 0 ? "Capo \($0)" : nil }
+        return [song.artist, capo ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     private var style: SongStyle { SongStyle(encoded: storedStyle) }
 
     private struct SharedFile: Identifiable {
@@ -20,7 +25,7 @@ struct SongView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if !song.artist.isEmpty { Text(song.artist).font(.title3).foregroundStyle(.secondary) }
+                if !subtitle.isEmpty { Text(subtitle).font(.title3).foregroundStyle(.secondary) }
                 keyBar
                 if song.shownLines.contains(where: { $0.kind != .blank }) {
                     SongSheetView(lines: song.shownLines, style: style)
@@ -47,6 +52,7 @@ struct SongView: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
+    /// Kept out of the toolbar, where the system would hide some of the buttons in a menu.
     private var keyBar: some View {
         HStack(spacing: 12) {
             Button { transpose(by: -1) } label: { Image(systemName: "minus").frame(width: 20, height: 20) }
@@ -61,7 +67,14 @@ struct SongView: View {
             .accessibilityElement(children: .combine)
             Button { transpose(by: 1) } label: { Image(systemName: "plus").frame(width: 20, height: 20) }
                 .accessibilityLabel("Raise key")
-            if let capo = song.capo, capo > 0 { Text("Capo \(capo)").foregroundStyle(.secondary) }
+            Spacer()
+            Button { showingChords = true } label: { Image(systemName: "guitars").frame(height: 20) }
+                .accessibilityLabel("Chord diagrams")
+            Button { showingStyle = true } label: { Image(systemName: "textformat.size").frame(height: 20) }
+                .accessibilityLabel("Text style")
+                .popover(isPresented: $showingStyle) {
+                    SongStyleView(style: Binding(get: { style }, set: { storedStyle = $0.encoded }))
+                }
         }
         .buttonStyle(.bordered)
     }
@@ -69,11 +82,6 @@ struct SongView: View {
     @ToolbarContentBuilder
     private var controls: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { showingChords = true } label: { Label("Chord diagrams", systemImage: "guitars") }
-            Button { showingStyle = true } label: { Label("Text style", systemImage: "textformat.size") }
-                .popover(isPresented: $showingStyle) {
-                    SongStyleView(style: Binding(get: { style }, set: { storedStyle = $0.encoded }))
-                }
             Menu {
                 Button { share(as: "pdf") } label: { Label("Share or print PDF", systemImage: "doc.richtext") }
                 Button { share(as: "cho") } label: { Label("Share ChordPro file", systemImage: "doc.text") }

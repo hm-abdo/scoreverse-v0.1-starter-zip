@@ -8,9 +8,9 @@ iPhone simulator; results are on the repository's Actions page.
 | Version | Implemented | Tested |
 |---|---|---|
 | **V0.1** import, reader, per-page ink, settings | Yes | Core and simulator tests passed. README acceptance test on a real iPad: not done |
-| **V0.2** SQLite library, search, collections, details, thumbnails, bookmarks, full screen, iPhone layout | Yes | Core tests passed. UI tests passed on both, except the iPad search step, whose corrected test has not run yet |
-| **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core tests passed. Screens: not compiled yet |
-| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. Screens: compiled on the Mac; UI test results pending |
+| **V0.2** SQLite library, search, collections, details, thumbnails, bookmarks, full screen, iPhone layout | Yes | Core tests passed. UI tests passed on both |
+| **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core tests passed. Metronome and tuner screens passed on both. Setlist: the → key turns pages; the Page Down key failed in the simulator, cause not known yet |
+| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. PDF printing and song screens passed up to the chord editor, which has not been tested yet |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core tests passed. Screens: not compiled yet |
 
 ## Only a real device can confirm

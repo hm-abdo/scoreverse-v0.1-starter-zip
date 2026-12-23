@@ -131,13 +131,23 @@ final class ReaderFlowTests: XCTestCase {
         // A pedal is a keyboard to the iPad, so key presses stand in for one.
         app.typeKey(.rightArrow, modifierFlags: [])
         waitForPage("Prelude in C, page 2 of 3")
-        app.typeKey(.pageDown, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
         waitForPage("Prelude in C, page 3 of 3")
         app.typeKey(.rightArrow, modifierFlags: [])
         waitForPage("Après un rêve, page 1 of 12")
         capture("11-next-score")
         app.typeKey(.leftArrow, modifierFlags: [])
         waitForPage("Prelude in C, page 3 of 3")
+    }
+
+    func testPageDownKey() {
+        tap(button(containing: "Prelude in C"))
+        waitForPage("page 1 of 3")
+        app.typeKey(.pageDown, modifierFlags: [])
+        let received = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'unhandled key'")).firstMatch
+        XCTAssertTrue(button(containing: "page 2 of 3").waitForExistence(timeout: 10),
+                      received.exists ? received.identifier : "No key arrived")
     }
 
     func testPracticeTools() {

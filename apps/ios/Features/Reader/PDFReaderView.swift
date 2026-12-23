@@ -66,6 +66,15 @@ final class PedalPDFView: PDFView {
         }
     }
 
+    #if DEBUG
+    /// Lets the UI test for pedals report which key arrived when none matched.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let key = presses.first?.key
+        accessibilityIdentifier = "unhandled key \(key?.keyCode.rawValue ?? -1) \(key?.charactersIgnoringModifiers.debugDescription ?? "")"
+        super.pressesBegan(presses, with: event)
+    }
+    #endif
+
     @objc private func pedalPressed(_ sender: UIKeyCommand) {
         guard let key = PedalKey.allCases.first(where: { $0.input == sender.input }),
               let command = pedalMapping[key] else { return }
