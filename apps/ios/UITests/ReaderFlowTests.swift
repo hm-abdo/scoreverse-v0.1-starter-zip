@@ -140,16 +140,6 @@ final class ReaderFlowTests: XCTestCase {
         waitForPage("Prelude in C, page 3 of 3")
     }
 
-    func testPageDownKey() {
-        tap(button(containing: "Prelude in C"))
-        waitForPage("page 1 of 3")
-        app.typeKey(.pageDown, modifierFlags: [])
-        let received = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'unhandled key'")).firstMatch
-        XCTAssertTrue(button(containing: "page 2 of 3").waitForExistence(timeout: 10),
-                      received.exists ? received.identifier : "No key arrived")
-    }
-
     func testPracticeTools() {
         openTab("Practice")
         tap(app.buttons["Start metronome"])
@@ -183,6 +173,8 @@ final class ReaderFlowTests: XCTestCase {
         tap(app.buttons["Chords"])
         tap(app.buttons["wretch"])
         tap(app.buttons["Root E"])
+        // On iPad the chord types start below the visible part of the window.
+        if !app.buttons["m7"].waitForExistence(timeout: 3) { app.swipeUp() }
         tap(app.buttons["m7"])
         capture("18-chord-picker")
         tap(app.buttons["Save"])

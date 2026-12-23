@@ -240,7 +240,11 @@ final class ScanProcessorTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(document.page(at: 0)).bounds(for: .mediaBox).height, 842, accuracy: 1)
         let size = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: target.path)[.size] as? Int)
         XCTAssertLessThan(size, 4_000_000, "Pages are stored compressed")
-        XCTAssertThrowsError(try ScanProcessor.writePDF([ScanPage(photo: target)], to: target.appendingPathExtension("x")))
+
+        let notAPhoto = url.appendingPathExtension("txt")
+        defer { try? FileManager.default.removeItem(at: notAPhoto) }
+        try Data("text".utf8).write(to: notAPhoto)
+        XCTAssertThrowsError(try ScanProcessor.writePDF([ScanPage(photo: notAPhoto)], to: target))
     }
 }
 

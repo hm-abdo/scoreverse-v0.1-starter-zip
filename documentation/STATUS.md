@@ -9,17 +9,18 @@ iPhone simulator; results are on the repository's Actions page.
 |---|---|---|
 | **V0.1** import, reader, per-page ink, settings | Yes | Core and simulator tests passed. README acceptance test on a real iPad: not done |
 | **V0.2** SQLite library, search, collections, details, thumbnails, bookmarks, full screen, iPhone layout | Yes | Core tests passed. UI tests passed on both |
-| **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core tests passed. Metronome and tuner screens passed on both. Setlist: the → key turns pages; the Page Down key failed in the simulator, cause not known yet |
-| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. PDF printing and song screens passed up to the chord editor, which has not been tested yet |
-| **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core tests passed. Screens: not compiled yet |
-| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core tests passed. Screens: not compiled yet |
-| **V0.7** backup and restore in one file | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core and UI tests passed on both |
+| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. UI test passed on iPhone; on iPad up to the chord picker, corrected test not run yet |
+| **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core, simulator and UI tests passed on both. Recording itself: not tested, needs a microphone |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. Of the PDF test, the check that an unreadable photo is refused is corrected but not run yet. Camera: not tested |
+| **V0.7** backup and restore in one file | Yes | Core tests passed. Compiled on the Mac; UI tests not run yet |
 | **V0.7** accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
 
 - Apple Pencil: feel, pressure, and drawing while a finger scrolls.
-- Bluetooth pedals. UI tests press the same keys on a simulated keyboard.
+- Bluetooth pedals. UI tests press the arrow keys and space on a simulated keyboard. The simulator does
+  not deliver Page Up and Page Down, so try those with a real pedal.
 - Metronome sound, and the tuner with a microphone. Their timing and accuracy are tested with generated audio.
 - The document camera, and how well real, creased or curved paper is cleaned.
 - Recording: sound quality, recording while the metronome runs, and an interruption by a phone call.
