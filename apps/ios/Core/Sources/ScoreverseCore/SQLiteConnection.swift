@@ -98,7 +98,8 @@ final class SQLiteConnection {
         }
         func int(_ column: Int32) -> Int { Int(sqlite3_column_int64(statement, column)) }
         func optionalInt(_ column: Int32) -> Int? { isNull(column) ? nil : int(column) }
-        func date(_ column: Int32) -> Date { Date(timeIntervalSince1970: sqlite3_column_double(statement, column)) }
+        func real(_ column: Int32) -> Double { sqlite3_column_double(statement, column) }
+        func date(_ column: Int32) -> Date { Date(timeIntervalSince1970: real(column)) }
         func optionalDate(_ column: Int32) -> Date? { isNull(column) ? nil : date(column) }
         func uuid(_ column: Int32) throws -> UUID {
             guard let id = UUID(uuidString: text(column)) else {

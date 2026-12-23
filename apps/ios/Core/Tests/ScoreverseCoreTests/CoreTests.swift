@@ -169,6 +169,47 @@ final class LibraryRepositoryTests: TemporaryFolderTestCase {
         XCTAssertEqual(try repository.setlists(), [])
     }
 
+    func testMediaWithNotesAndPageMarks() throws {
+        let score = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(score)
+        try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
+        var take = MediaItem(scoreID: score.id, kind: .recording, title: "Take 1", fileExtension: "caf",
+                             dateAdded: Date(timeIntervalSince1970: 9))
+        try Data([1]).write(to: repository.fileURL(for: take))
+        try repository.save(take)
+        take.title = "Best take"
+        try repository.save(take)
+        let note = MediaNote(time: 2.5, text: "Slower")
+        try repository.add(note, mediaID: take.id)
+        let map = TimingMap(points: [.init(time: 0, pageIndex: 0), .init(time: 30, pageIndex: 1)])
+        try repository.save(map, mediaID: take.id)
+
+        let reopened = try open()
+        XCTAssertEqual(try reopened.media(scoreID: score.id), [take])
+        XCTAssertEqual(try reopened.notes(mediaID: take.id), [note])
+        XCTAssertEqual(try reopened.timingMap(mediaID: take.id), map)
+        XCTAssertEqual(try reopened.recoverMedia(), 0)
+
+        try reopened.delete(scoreID: score.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.fileURL(for: take).path), "Its file goes too")
+        XCTAssertEqual(try reopened.notes(mediaID: take.id), [])
+    }
+
+    func testRecordingCutOffByClosingTheAppIsRecovered() throws {
+        let score = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(score)
+        try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
+        let lost = MediaItem(scoreID: score.id, kind: .recording, title: "", fileExtension: "caf")
+        let stranger = MediaItem(scoreID: UUID(), kind: .audio, title: "", fileExtension: "mp3")
+        for item in [lost, stranger] { try Data([1]).write(to: repository.fileURL(for: item)) }
+        try Data([1]).write(to: repository.mediaDirectory.appendingPathComponent("other.part"))
+        XCTAssertEqual(try repository.recoverMedia(), 1)
+        XCTAssertEqual(try repository.media(scoreID: score.id).map(\.id), [lost.id])
+        XCTAssertEqual(try repository.recoverMedia(), 0)
+    }
+
     func testSongs() throws {
         let repository = try open()
         var song = Song(body: "{title: É}\n[C]La 'la'", dateAdded: Date(timeIntervalSince1970: 5))
@@ -703,5 +744,64 @@ final class SongTests: TemporaryFolderTestCase {
         XCTAssertTrue(song.matches("newton SWEET"))
         XCTAssertFalse(song.matches("mozart"))
         XCTAssertTrue(song.matches(""))
+    }
+}
+
+final class PracticeTests: TemporaryFolderTestCase {
+    func testTimingMapFollowsRepeatsAndSeeking() {
+        var map = TimingMap()
+        XCTAssertNil(map.page(at: 5))
+        for (page, time) in [(0, 0.0), (1, 20), (0, 41), (2, 60)] { map.mark(page: page, at: time) }
+        XCTAssertEqual([0, 19.9, 20, 40, 41, 100, 25, 0].map { map.page(at: $0) }, [0, 0, 1, 1, 0, 2, 1, 0])
+        map.mark(page: 5, at: 20.3)
+        XCTAssertEqual(map.points.count, 4, "A mark close to another replaces it")
+        XCTAssertEqual(map.page(at: 30), 5)
+        map.removeMarks(after: 30)
+        XCTAssertEqual(map.points.map(\.pageIndex), [0, 5])
+        XCTAssertEqual(TimingMap(points: [.init(time: 9, pageIndex: 3)]).page(at: 0), 3)
+    }
+
+    func testLoopIsNeverBackwardsOrTiny() {
+        var loop = LoopRange()
+        loop.setStart(10)
+        XCTAssertNil(loop.range)
+        loop.setEnd(20)
+        XCTAssertEqual(loop.range, 10...20)
+        loop.setEnd(10.2)
+        XCTAssertNil(loop.range)
+        XCTAssertNil(loop.start)
+        loop.setStart(3)
+        XCTAssertEqual(loop.range, 3...10.2)
+        loop.setStart(12)
+        XCTAssertNil(loop.end)
+    }
+
+    func testSummary() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Paris"))
+        func date(_ day: Int, _ hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour))!
+        }
+        let a = UUID(), b = UUID()
+        // The clocks change on 29 March; days must still be counted correctly.
+        let sessions = [(a, 30, 0, 60.0), (b, 29, 23, 100), (a, 28, 1, 30), (a, 26, 9, 5), (b, 20, 9, 7)]
+            .map { PracticeSession(scoreID: $0.0, start: date($0.1, $0.2), seconds: $0.3) }
+        let summary = PracticeSummary(sessions: sessions, now: date(30, 12), calendar: calendar)
+        XCTAssertEqual([summary.today, summary.lastSevenDays, summary.total], [60, 195, 202])
+        XCTAssertEqual(summary.streak, 3)
+        XCTAssertEqual(summary.byScore.map(\.scoreID), [b, a])
+        XCTAssertEqual(PracticeSummary(sessions: sessions, now: date(31, 8), calendar: calendar).streak, 3)
+        XCTAssertEqual(PracticeSummary(sessions: sessions, now: date(1, 8), calendar: calendar).streak, 0)
+    }
+
+    func testSessionsAreStored() throws {
+        let repository = try LibraryRepository(directory: library)
+        let score = try ScoreImporter(directory: library, inspector: StubInspector()).importFile(at: makeSource())
+        try repository.insert(score)
+        let session = PracticeSession(scoreID: score.id, start: Date(timeIntervalSince1970: 50), seconds: 90)
+        try repository.add(session)
+        XCTAssertEqual(try repository.practiceSessions(), [session])
+        try repository.delete(scoreID: score.id)
+        XCTAssertEqual(try repository.practiceSessions(), [])
     }
 }

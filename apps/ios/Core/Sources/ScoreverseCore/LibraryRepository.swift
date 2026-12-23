@@ -112,6 +112,37 @@ public final class LibraryRepository {
             transpose INTEGER NOT NULL DEFAULT 0,
             date_added REAL NOT NULL
         );
+        """,
+        """
+        CREATE TABLE media (
+            id TEXT PRIMARY KEY NOT NULL,
+            score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            file_extension TEXT NOT NULL,
+            date_added REAL NOT NULL
+        );
+        CREATE INDEX media_by_score ON media(score_id);
+        CREATE TABLE media_notes (
+            id TEXT PRIMARY KEY NOT NULL,
+            media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+            time REAL NOT NULL,
+            text TEXT NOT NULL
+        );
+        CREATE INDEX media_notes_by_media ON media_notes(media_id);
+        CREATE TABLE timing_points (
+            media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+            time REAL NOT NULL,
+            page_index INTEGER NOT NULL,
+            PRIMARY KEY (media_id, time)
+        );
+        CREATE TABLE practice_sessions (
+            id INTEGER PRIMARY KEY,
+            score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+            started_at REAL NOT NULL,
+            seconds REAL NOT NULL
+        );
+        CREATE INDEX practice_sessions_by_score ON practice_sessions(score_id);
         """
     ]
 
@@ -215,9 +246,12 @@ public final class LibraryRepository {
             """, Self.values(score))
     }
 
-    /// Removes the score from the library, its collections, setlists and bookmarks. The file stays.
+    /// Removes the score and everything attached to it, including its recordings.
+    /// The PDF stays; see `removeFile`.
     public func delete(scoreID: UUID) throws {
+        let media = try allMedia(where: "WHERE score_id = ?", [.text(scoreID.uuidString)])
         try database.run("DELETE FROM scores WHERE id = ?", [.text(scoreID.uuidString)])
+        for item in media { try removeMediaFile(item) }
     }
 
     private static func values(_ score: ScoreDocument) -> [SQLiteValue] {
@@ -323,6 +357,114 @@ public final class LibraryRepository {
 
     public func deleteSong(_ id: UUID) throws {
         try database.run("DELETE FROM songs WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    // MARK: Recordings, audio and video
+
+    public var mediaDirectory: URL { directory.appendingPathComponent("Media", isDirectory: true) }
+
+    public func fileURL(for item: MediaItem) -> URL {
+        mediaDirectory.appendingPathComponent(item.fileName)
+    }
+
+    /// Newest first. Items whose file is missing are left out.
+    public func media(scoreID: UUID) throws -> [MediaItem] {
+        try allMedia(where: "WHERE score_id = ?", [.text(scoreID.uuidString)])
+            .filter { FileManager.default.fileExists(atPath: fileURL(for: $0).path) }
+    }
+
+    private func allMedia(where condition: String, _ values: [SQLiteValue]) throws -> [MediaItem] {
+        try database.query("""
+            SELECT id, score_id, kind, title, file_extension, date_added FROM media \(condition)
+            ORDER BY date_added DESC, id
+            """, values) { row in
+            MediaItem(id: try row.uuid(0), scoreID: try row.uuid(1), kind: .init(rawValue: row.text(2)) ?? .audio,
+                      title: row.text(3), fileExtension: row.text(4), dateAdded: row.date(5))
+        }
+    }
+
+    /// Creates the item, or renames the stored one with the same id.
+    public func save(_ item: MediaItem) throws {
+        try database.run("""
+            INSERT INTO media (id, score_id, kind, title, file_extension, date_added) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (id) DO UPDATE SET title = excluded.title
+            """, [.text(item.id.uuidString), .text(item.scoreID.uuidString), .text(item.kind.rawValue),
+                  .text(item.title), .text(item.fileExtension), .real(item.dateAdded.timeIntervalSince1970)])
+    }
+
+    /// Removes the item with its notes, page marks and file.
+    public func delete(_ item: MediaItem) throws {
+        try database.run("DELETE FROM media WHERE id = ?", [.text(item.id.uuidString)])
+        try removeMediaFile(item)
+    }
+
+    private func removeMediaFile(_ item: MediaItem) throws {
+        let url = fileURL(for: item)
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
+    /// Adds media files that are on disk but not in the library, for example a
+    /// recording that was running when the app was closed. Returns how many.
+    public func recoverMedia() throws -> Int {
+        guard FileManager.default.fileExists(atPath: mediaDirectory.path) else { return 0 }
+        let known = Set(try allMedia(where: "", []).map(\.id))
+        let scoreIDs = Set(try scores().map(\.id))
+        var count = 0
+        for name in try FileManager.default.contentsOfDirectory(atPath: mediaDirectory.path) {
+            let path = mediaDirectory.appendingPathComponent(name).path
+            let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+            guard let item = MediaItem(fileName: name, dateAdded: attributes?[.modificationDate] as? Date ?? Date()),
+                  !known.contains(item.id), scoreIDs.contains(item.scoreID) else { continue }
+            try save(item)
+            count += 1
+        }
+        return count
+    }
+
+    public func notes(mediaID: UUID) throws -> [MediaNote] {
+        try database.query("SELECT id, time, text FROM media_notes WHERE media_id = ? ORDER BY time, id",
+                           [.text(mediaID.uuidString)]) { row in
+            MediaNote(id: try row.uuid(0), time: row.real(1), text: row.text(2))
+        }
+    }
+
+    public func add(_ note: MediaNote, mediaID: UUID) throws {
+        try database.run("INSERT INTO media_notes (id, media_id, time, text) VALUES (?, ?, ?, ?)",
+                         [.text(note.id.uuidString), .text(mediaID.uuidString), .real(note.time), .text(note.text)])
+    }
+
+    public func deleteNote(_ id: UUID) throws {
+        try database.run("DELETE FROM media_notes WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    public func timingMap(mediaID: UUID) throws -> TimingMap {
+        TimingMap(points: try database.query("SELECT time, page_index FROM timing_points WHERE media_id = ?",
+                                             [.text(mediaID.uuidString)]) { row in
+            TimingMap.Point(time: row.real(0), pageIndex: row.int(1))
+        })
+    }
+
+    public func save(_ map: TimingMap, mediaID: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM timing_points WHERE media_id = ?", [.text(mediaID.uuidString)])
+            for point in map.points {
+                try database.run("INSERT INTO timing_points (media_id, time, page_index) VALUES (?, ?, ?)",
+                                 [.text(mediaID.uuidString), .real(point.time), .int(point.pageIndex)])
+            }
+        }
+    }
+
+    // MARK: Practice history
+
+    public func add(_ session: PracticeSession) throws {
+        try database.run("INSERT INTO practice_sessions (score_id, started_at, seconds) VALUES (?, ?, ?)",
+                         [.text(session.scoreID.uuidString), .real(session.start.timeIntervalSince1970), .real(session.seconds)])
+    }
+
+    public func practiceSessions() throws -> [PracticeSession] {
+        try database.query("SELECT score_id, started_at, seconds FROM practice_sessions") { row in
+            PracticeSession(scoreID: try row.uuid(0), start: row.date(1), seconds: row.real(2))
+        }
     }
 
     // MARK: Bookmarks
