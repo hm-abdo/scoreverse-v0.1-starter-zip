@@ -4,6 +4,7 @@ struct PracticeView: View {
     private enum Tool: String, CaseIterable, Identifiable {
         case metronome = "Metronome"
         case tuner = "Tuner"
+        case history = "History"
         var id: Self { self }
     }
 
@@ -20,6 +21,7 @@ struct PracticeView: View {
                     switch tool {
                     case .metronome: MetronomeView()
                     case .tuner: TunerView()
+                    case .history: PracticeHistoryView()
                     }
                 }
                 .padding()

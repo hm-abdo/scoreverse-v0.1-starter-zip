@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import ScoreverseCore
+import UniformTypeIdentifiers
 
 /// The library as the screens see it. File and database rules live in ScoreverseCore.
 @MainActor
@@ -29,6 +30,13 @@ final class ScoreLibraryStore: ObservableObject {
             let repository = try LibraryRepository(directory: directory)
             self.repository = repository
             try reload()
+            let recovered = try repository.recoverMedia()
+            if recovered > 0 {
+                notice = Notice(
+                    title: "Recording recovered",
+                    message: "SCOREVERSE closed before \(recovered == 1 ? "a file was" : "\(recovered) files were") saved. You will find it with its score."
+                )
+            }
             if let backup = repository.damagedIndexBackup {
                 notice = Notice(
                     title: "Library repaired",
@@ -173,15 +181,103 @@ final class ScoreLibraryStore: ObservableObject {
         }
     }
 
+    // MARK: Recordings, audio and video
+
+    var mediaDirectory: URL? { repository?.mediaDirectory }
+
+    func fileURL(for item: MediaItem) -> URL {
+        importer.directory.appendingPathComponent("Media").appendingPathComponent(item.fileName)
+    }
+
+    func media(for scoreID: UUID) -> [MediaItem] {
+        read("Recordings could not be read", fallback: []) { try $0.media(scoreID: scoreID) }
+    }
+
+    func save(_ item: MediaItem) {
+        change("Recording not saved") { try $0.save(item) }
+    }
+
+    func delete(_ item: MediaItem) {
+        change("File not deleted") { try $0.delete(item) }
+    }
+
+    /// Copies an audio or video file into the library. Nil if that failed.
+    func importMedia(from url: URL, scoreID: UUID) async -> MediaItem? {
+        guard let repository else {
+            reportUnavailable()
+            return nil
+        }
+        let isVideo = UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true
+        let item = MediaItem(scoreID: scoreID, kind: isVideo ? .video : .audio,
+                             title: url.deletingPathExtension().lastPathComponent, fileExtension: url.pathExtension.lowercased())
+        let target = repository.fileURL(for: item)
+        do {
+            // Videos are large, so the copy runs off the main thread.
+            try await Task.detached(priority: .userInitiated) { try Self.copyFile(at: url, to: target) }.value
+            try repository.save(item)
+            return item
+        } catch {
+            try? FileManager.default.removeItem(at: target)
+            notice = Notice(title: "File not imported", message: error.localizedDescription)
+            return nil
+        }
+    }
+
+    nonisolated private static func copyFile(at url: URL, to target: URL) throws {
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Under another name until complete, so a half copied file is never used.
+        let partial = target.appendingPathExtension("part")
+        defer { try? FileManager.default.removeItem(at: partial) }
+        var coordinationError: NSError?
+        var result: Result<Void, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { readable in
+            result = Result {
+                try FileManager.default.copyItem(at: readable, to: partial)
+                try FileManager.default.moveItem(at: partial, to: target)
+            }
+        }
+        if let result { return try result.get() }
+        throw coordinationError ?? CocoaError(.fileReadUnknown)
+    }
+
+    func notes(for item: MediaItem) -> [MediaNote] {
+        read("Notes could not be read", fallback: []) { try $0.notes(mediaID: item.id) }
+    }
+
+    func add(_ note: MediaNote, to item: MediaItem) {
+        change("Note not saved") { try $0.add(note, mediaID: item.id) }
+    }
+
+    func delete(_ note: MediaNote) {
+        change("Note not deleted") { try $0.deleteNote(note.id) }
+    }
+
+    func timingMap(for item: MediaItem) -> TimingMap {
+        read("Page turns could not be read", fallback: TimingMap()) { try $0.timingMap(mediaID: item.id) }
+    }
+
+    func save(_ map: TimingMap, for item: MediaItem) {
+        change("Page turns not saved") { try $0.save(map, mediaID: item.id) }
+    }
+
+    // MARK: Practice history
+
+    func addPractice(scoreID: UUID, start: Date, seconds: Double) {
+        change("Practice time not saved") {
+            try $0.add(PracticeSession(scoreID: scoreID, start: start, seconds: seconds))
+        }
+    }
+
+    func practiceSummary() -> PracticeSummary {
+        PracticeSummary(sessions: read("Practice history could not be read", fallback: []) { try $0.practiceSessions() })
+    }
+
     // MARK: Bookmarks
 
     func bookmarks(for scoreID: UUID) -> [Bookmark] {
-        do {
-            return try repository?.bookmarks(scoreID: scoreID) ?? []
-        } catch {
-            notice = Notice(title: "Bookmarks could not be read", message: error.localizedDescription)
-            return []
-        }
+        read("Bookmarks could not be read", fallback: []) { try $0.bookmarks(scoreID: scoreID) }
     }
 
     func setBookmark(scoreID: UUID, pageIndex: Int, label: String) {
@@ -193,6 +289,16 @@ final class ScoreLibraryStore: ObservableObject {
     }
 
     // MARK: Helpers
+
+    private func read<Value>(_ failureTitle: String, fallback: Value, _ work: (LibraryRepository) throws -> Value) -> Value {
+        guard let repository else { return fallback }
+        do {
+            return try work(repository)
+        } catch {
+            notice = Notice(title: failureTitle, message: error.localizedDescription)
+            return fallback
+        }
+    }
 
     /// Makes a change, then shows what is really stored, even if the change failed part-way.
     private func change(_ failureTitle: String, _ work: (LibraryRepository) throws -> Void) {

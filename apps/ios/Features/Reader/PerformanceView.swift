@@ -13,6 +13,7 @@ struct PerformanceView: View {
     @State private var index = 0
     @State private var startsAtEnd = false
     @State private var isFullScreen = false
+    @State private var showsPlayer = false
 
     var body: some View {
         Group {
@@ -23,6 +24,7 @@ struct PerformanceView: View {
                     fileURL: library.fileURL(for: entry.score),
                     annotations: library.annotations,
                     isFullScreen: $isFullScreen,
+                    showsPlayer: $showsPlayer,
                     startsAtEnd: startsAtEnd,
                     previousTitle: title(at: index - 1),
                     nextTitle: title(at: index + 1)
@@ -36,8 +38,8 @@ struct PerformanceView: View {
                 ContentUnavailableView("No scores to play", systemImage: "music.note.list")
             }
         }
-        // In full screen the music stays lit, however long the piece is.
-        .onChange(of: isFullScreen) { _, fullScreen in UIApplication.shared.isIdleTimerDisabled = fullScreen }
+        // In full screen or while playing along, the music stays lit, however long the piece is.
+        .onChange(of: isFullScreen || showsPlayer) { _, staysLit in UIApplication.shared.isIdleTimerDisabled = staysLit }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 

@@ -133,9 +133,9 @@ score count matches, then keep the JSON as a backup. Ink files keep their presen
 | `bookmarks` | score, page, label | V0.2 |
 | `setlists`, `setlist_items` | name, notes; score, position (songs join as PDF copies) | V0.3 |
 | `songs` | body (ChordPro text, which holds title, artist, key and capo), transpose | V0.4 |
-| `media` | score or song, kind (recording, audio, video), file_name, duration | V0.5 |
+| `media` | score, kind (recording, audio, video), title, file_extension | V0.5 |
 | `media_notes` | media, time, text | V0.5 |
-| `timing_maps` | media, target score or song, points | V0.5 |
+| `timing_points` | media, time, page_index | V0.5 |
 | `practice_sessions` | score, started_at, seconds | V0.5 |
 
 Added to every synced table in V0.7: `revision`, `updated_at`, `deleted_at`, `dirty`. Deletions are
@@ -196,7 +196,7 @@ Each version ends with working software. The next does not start until its tests
 | **V0.2 Library and reader** | SQLite index and migration; metadata, search, favourites, collections; thumbnails, bookmarks, full screen; iPhone layout | – |
 | **V0.3 Stage tools** | Setlists; page-turn commands and pedals; metronome; tuner | Microphone |
 | **V0.4 Lyrics & Chords** | Song editor, chords above syllables, transposition, diagrams, ChordPro import/export, printable PDF | – |
-| **V0.5 Practice workspace** | Recorder, player, speed, A-B loop; timing map; score with audio or video side by side; tabs, practice history; automatic page turning | Microphone |
+| **V0.5 Practice workspace** | Recorder, player, speed, A-B loop; timing map; score with audio or video side by side; practice history; automatic page turning. *Moved to later: several scores in tabs, songs that scroll with the music* | Microphone |
 | **V0.6 Scanner** | Camera capture, edge and perspective correction, clean-up, save as PDF. *No note recognition yet* | Camera |
 | **V0.7 Accounts and sync** | Backend, Sign in with Apple, sync, conflicts, versions, backup | Account (optional) |
 | **V0.8 Web** | Library, viewer, search, setlists, read-only ink | Account |

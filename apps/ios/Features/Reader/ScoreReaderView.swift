@@ -4,6 +4,7 @@ import SwiftUI
 struct ScoreReaderView: View {
     let score: ScoreDocument
     @Binding var isFullScreen: Bool
+    @Binding var showsPlayer: Bool
     /// The neighbouring scores in a setlist, if any.
     let previousTitle: String?
     let nextTitle: String?
@@ -12,6 +13,10 @@ struct ScoreReaderView: View {
     @EnvironmentObject private var library: ScoreLibraryStore
     @EnvironmentObject private var metronome: MetronomeEngine
     @StateObject private var model: ReaderModel
+    @StateObject private var player = PlayerModel()
+    @StateObject private var recorder = SoundRecorder()
+    /// When this stretch of practice began.
+    @State private var practiceStart: Date?
     @AppStorage(SettingsKey.pedalMapping) private var pedalMapping: String?
     @AppStorage(SettingsKey.drawWithFinger) private var drawWithFinger = true
     @Environment(\.scenePhase) private var scenePhase
@@ -26,12 +31,13 @@ struct ScoreReaderView: View {
 
     init(
         score: ScoreDocument, fileURL: URL, annotations: AnnotationStore,
-        isFullScreen: Binding<Bool>, startsAtEnd: Bool,
+        isFullScreen: Binding<Bool>, showsPlayer: Binding<Bool>, startsAtEnd: Bool,
         previousTitle: String?, nextTitle: String?,
         onChangeScore: @escaping (_ offset: Int, _ startsAtEnd: Bool) -> Void
     ) {
         self.score = score
         _isFullScreen = isFullScreen
+        _showsPlayer = showsPlayer
         self.previousTitle = previousTitle
         self.nextTitle = nextTitle
         self.onChangeScore = onChangeScore
@@ -74,11 +80,30 @@ struct ScoreReaderView: View {
             .onAppear {
                 library.markOpened(score)
                 bookmarks = library.bookmarks(for: score.id)
+                practiceStart = Date()
+                player.onPage = { [weak model] page in model?.go(toPage: page) }
             }
-            .onDisappear { model.annotations.saveAll() }
+            .onDisappear {
+                model.annotations.saveAll()
+                recorder.stop()
+                closePlayer()
+                endPractice()
+            }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { model.annotations.saveAll() }
+                if phase == .active {
+                    practiceStart = practiceStart ?? Date()
+                } else {
+                    model.annotations.saveAll()
+                    savePageTurns()
+                    endPractice()
+                }
+                // The system silences apps in the background, so finish the recording properly.
+                if phase == .background {
+                    recorder.stop()
+                    player.pause()
+                }
             }
+            .onChange(of: model.pageIndex) { _, page in player.pageChanged(to: page) }
             .sheet(isPresented: $showingPages) {
                 PageOverviewView(
                     pageCount: model.pageCount,
@@ -117,28 +142,73 @@ struct ScoreReaderView: View {
                 description: Text("The PDF is missing or damaged. Delete it from the library and import it again.")
             )
         } else {
-            PDFReaderView(
-                model: model,
-                isAnnotating: isAnnotating,
-                drawWithFinger: drawWithFinger,
-                acceptsKeys: acceptsKeys,
-                pedalMapping: PedalMapping(encoded: pedalMapping),
-                onCommand: perform
-            )
-                .ignoresSafeArea(edges: isFullScreen ? .all : .bottom)
-                .overlay(alignment: .topTrailing) {
-                    if isFullScreen {
-                        Button { isFullScreen = false } label: {
-                            Label("Exit full screen", systemImage: "arrow.down.right.and.arrow.up.left")
-                                .labelStyle(.iconOnly)
-                                .padding(12)
-                                .background(.regularMaterial, in: Circle())
-                        }
-                        .opacity(0.7)
-                        .padding()
-                    }
+            VStack(spacing: 0) {
+                music
+                if showsPlayer, !isFullScreen {
+                    PlayerBar(score: score, pageIndex: model.pageIndex, player: player, recorder: recorder)
                 }
+            }
         }
+    }
+
+    /// The score, with a video beside it on wide screens and above it on narrow ones.
+    private var music: some View {
+        GeometryReader { area in
+            let layout = area.size.width > area.size.height
+                ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                if showsPlayer, player.item?.kind == .video {
+                    VideoPane(player: player.player)
+                        .frame(
+                            maxWidth: area.size.width > area.size.height ? area.size.width * 0.4 : .infinity,
+                            maxHeight: area.size.width > area.size.height ? .infinity : area.size.height * 0.35
+                        )
+                        .accessibilityLabel("Video")
+                }
+                pages
+            }
+        }
+    }
+
+    private var pages: some View {
+        PDFReaderView(
+            model: model,
+            isAnnotating: isAnnotating,
+            drawWithFinger: drawWithFinger,
+            acceptsKeys: acceptsKeys,
+            pedalMapping: PedalMapping(encoded: pedalMapping),
+            onCommand: perform
+        )
+            .ignoresSafeArea(edges: isFullScreen ? .all : .bottom)
+            .overlay(alignment: .topTrailing) {
+                if isFullScreen {
+                    Button { isFullScreen = false } label: {
+                        Label("Exit full screen", systemImage: "arrow.down.right.and.arrow.up.left")
+                            .labelStyle(.iconOnly)
+                            .padding(12)
+                            .background(.regularMaterial, in: Circle())
+                    }
+                    .opacity(0.7)
+                    .padding()
+                }
+            }
+    }
+
+    private func closePlayer() {
+        savePageTurns()
+        player.unload()
+    }
+
+    private func savePageTurns() {
+        if let item = player.item { library.save(player.map, for: item) }
+    }
+
+    /// Very short looks at a score are not practice.
+    private func endPractice() {
+        guard let start = practiceStart else { return }
+        practiceStart = nil
+        let seconds = Date().timeIntervalSince(start)
+        if seconds >= 30 { library.addPractice(scoreID: score.id, start: start, seconds: seconds) }
     }
 
     @ToolbarContentBuilder
@@ -178,6 +248,9 @@ struct ScoreReaderView: View {
                         Label("Previous: \(previousTitle)", systemImage: "backward.end")
                     }
                 }
+                Button { togglePlayer() } label: {
+                    Label(showsPlayer ? "Hide player" : "Record and play along", systemImage: "waveform")
+                }
                 Button { metronome.toggle() } label: {
                     Label(metronome.isRunning ? "Stop metronome" : "Start metronome", systemImage: "metronome")
                 }
@@ -214,6 +287,14 @@ struct ScoreReaderView: View {
                 Label("Bookmark this page", systemImage: "bookmark")
             }
         }
+    }
+
+    private func togglePlayer() {
+        if showsPlayer {
+            recorder.stop()
+            closePlayer()
+        }
+        showsPlayer.toggle()
     }
 
     private func openPages() {

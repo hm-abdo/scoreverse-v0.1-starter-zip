@@ -189,6 +189,37 @@ final class ReaderFlowTests: XCTestCase {
         capture("20-song-as-score")
     }
 
+    func testPlayingAlongTurnsPages() {
+        tap(button(containing: "Prelude in C"))
+        waitForPage("page 1 of 3")
+        tap(app.buttons["More"])
+        tap(app.buttons["Record and play along"])
+        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 10))
+        capture("21-player")
+        tap(app.buttons["Play"])
+        // Nobody touches the screen: the recording turns the pages.
+        waitForPage("page 3 of 3")
+        tap(app.buttons["Loop from here"])
+        capture("22-playing")
+        tap(app.buttons["Pause"])
+
+        tap(app.buttons["Notes"])
+        let field = app.textFields.firstMatch
+        tap(field)
+        field.typeText("Breathe here")
+        tap(app.buttons["Add"])
+        XCTAssertTrue(button(containing: "Breathe here").waitForExistence(timeout: 10))
+        capture("23-notes")
+    }
+
+    func testPracticeHistory() {
+        openTab("Practice")
+        tap(app.buttons["History"])
+        let streak = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Days in a row'"))
+        XCTAssertTrue(streak.firstMatch.waitForExistence(timeout: 10))
+        capture("24-history")
+    }
+
     /// Tabs are at the top on iPad and at the bottom on iPhone.
     private func openTab(_ name: String) {
         tap(app.buttons[name].firstMatch)

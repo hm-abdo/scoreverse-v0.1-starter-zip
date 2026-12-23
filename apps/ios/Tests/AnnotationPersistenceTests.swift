@@ -116,3 +116,73 @@ final class SongPDFTests: XCTestCase {
         XCTAssertEqual(SongStyle(encoded: "nonsense"), SongStyle(encoded: nil))
     }
 }
+
+/// Plays real sound files through the player.
+@MainActor
+final class PlayerModelTests: XCTestCase {
+    private var url: URL!
+    private let item = MediaItem(scoreID: UUID(), kind: .recording, title: "Tone", fileExtension: "caf")
+
+    override func setUp() async throws {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent(item.fileName)
+        try DemoLibrary.writeTone(seconds: 10, to: url)
+    }
+
+    override func tearDown() async throws {
+        try FileManager.default.removeItem(at: url)
+    }
+
+    /// Checks many times a second, and fails if the condition never holds.
+    private func wait(_ what: String, seconds: Double = 15, until condition: () -> Bool) async throws {
+        let limit = Date().addingTimeInterval(seconds)
+        while !condition() {
+            if Date() > limit { return XCTFail("Timed out: \(what)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    func testTurnsPagesAtTheirMarks() async throws {
+        let player = PlayerModel()
+        var pages: [(page: Int, time: Double)] = []
+        player.onPage = { [unowned player] in pages.append(($0, player.clock.time)) }
+        player.load(item, url: url, map: TimingMap(points: [.init(time: 0, pageIndex: 0), .init(time: 1, pageIndex: 4)]))
+        try await wait("length") { player.duration > 0 }
+        XCTAssertEqual(player.duration, 10, accuracy: 0.05)
+        player.play()
+        try await wait("second page") { pages.count == 2 }
+        XCTAssertEqual(pages.map(\.page), [0, 4])
+        XCTAssertEqual(pages[1].time, 1, accuracy: 0.2)
+        player.unload()
+    }
+
+    func testLoopStaysBetweenAAndB() async throws {
+        let player = PlayerModel()
+        player.load(item, url: url, map: TimingMap())
+        try await wait("length") { player.duration > 0 }
+        player.loop.setStart(3)
+        player.loop.setEnd(4)
+        player.rate = 1.5
+        player.seek(to: 3)
+        player.play()
+        var jumps = 0, last = 3.0, highest = 0.0
+        try await wait("two jumps back") {
+            let now = player.clock.time
+            if now < last - 0.5 { jumps += 1 }
+            (last, highest) = (now, max(highest, now))
+            return jumps == 2
+        }
+        XCTAssertLessThan(highest, 4.4)
+        player.unload()
+    }
+
+    func testLearnsPageTurns() async throws {
+        let player = PlayerModel()
+        player.load(item, url: url, map: TimingMap(points: [.init(time: 9, pageIndex: 7)]))
+        player.startLearning(page: 0)
+        try await wait("one second") { player.clock.time > 1 }
+        player.pageChanged(to: 1)
+        player.stopLearning()
+        XCTAssertEqual(player.map.points.map(\.pageIndex), [0, 1], "Later marks are learned again")
+        player.unload()
+    }
+}

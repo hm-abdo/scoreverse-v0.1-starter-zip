@@ -47,11 +47,7 @@ final class MetronomeEngine: ObservableObject {
     func start() {
         guard !isRunning else { return }
         do {
-            let session = AVAudioSession.sharedInstance()
-            // Sounds even with the silent switch on, and alongside other music.
-            try session.setCategory(.playback, options: .mixWithOthers)
-            try session.setActive(true)
-
+            try AudioSession.preparePlayback()
             let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
             guard rate > 0, let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1) else {
                 throw CocoaError(.featureUnsupported)

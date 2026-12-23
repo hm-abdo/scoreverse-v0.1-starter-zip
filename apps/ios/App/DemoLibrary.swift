@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import ScoreverseCore
 import UIKit
 
@@ -21,6 +22,7 @@ enum DemoLibrary {
                     var score = try ScoreImporter(directory: folder, inspector: PDFKitInspector()).importFile(at: source)
                     score.composer = composer
                     try repository.insert(score)
+                    if pages == 3 { try addPractice(to: score.id, in: repository) }
                     try FileManager.default.removeItem(at: source)
                 }
                 try repository.save(Song(body: """
@@ -44,6 +46,34 @@ enum DemoLibrary {
             fatalError("Demo library: \(error)")
         }
         return ScoreLibraryStore(directory: folder)
+    }
+
+    /// A 20 second recording that turns the page at 2 and 4 seconds, and some history.
+    private static func addPractice(to scoreID: UUID, in repository: LibraryRepository) throws {
+        let item = MediaItem(scoreID: scoreID, kind: .recording, title: "Slow take", fileExtension: "caf")
+        try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
+        try writeTone(seconds: 20, to: repository.fileURL(for: item))
+        try repository.save(item)
+        try repository.save(
+            TimingMap(points: [.init(time: 0, pageIndex: 0), .init(time: 2, pageIndex: 1), .init(time: 4, pageIndex: 2)]),
+            mediaID: item.id
+        )
+        for (daysAgo, minutes) in [(0.0, 25.0), (1, 40), (2, 15)] {
+            try repository.add(PracticeSession(
+                scoreID: scoreID, start: Date().addingTimeInterval(-daysAgo * 86_400), seconds: minutes * 60
+            ))
+        }
+    }
+
+    /// In the same format as the app's own recordings.
+    static func writeTone(seconds: Double, to url: URL) throws {
+        let file = try AVAudioFile(forWriting: url, settings: SoundRecorder.settings)
+        let count = AVAudioFrameCount(seconds * file.processingFormat.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: count),
+              let samples = buffer.floatChannelData?[0] else { throw CocoaError(.fileWriteUnknown) }
+        buffer.frameLength = count
+        for index in 0..<Int(count) { samples[index] = 0.1 * sinf(Float(index % 44_100) * 2 * .pi * 440 / 44_100) }
+        try file.write(from: buffer)
     }
 
     private static func writeScore(title: String, pages: Int, to url: URL) throws {

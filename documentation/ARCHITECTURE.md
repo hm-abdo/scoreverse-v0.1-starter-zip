@@ -9,6 +9,7 @@ apps/ios/
 │   ├── Reader/            PDF screen, page overview, playing a setlist, pedal input
 │   ├── Setlists/          Setlist list and editor
 │   ├── MusicTools/        Metronome and tuner
+│   ├── Practice/          Recorder, player, page turns, practice history
 │   ├── LyricsChords/      Songs: sheet, editor, chord diagrams, printing
 │   ├── Annotation/        Ink: one canvas per page, autosave
 │   └── Settings/          Theme, finger drawing
@@ -29,7 +30,7 @@ Folders for later modules (`backend/`, `ai-engine/`, …) are created with their
 
 ```text
 Documents/
-├── score-library.sqlite                  Library index: scores, collections, bookmarks, setlists, songs
+├── score-library.sqlite                  Library index: scores, collections, bookmarks, setlists, songs, media, practice
 ├── score-library.json                    V0.1 list; read once, then kept as a backup
 ├── <score id>-<title>.pdf                Imported copy; never modified
 └── Annotations/<score id>/page-<n>.json  Ink for page n, starting at 1
@@ -57,6 +58,12 @@ Documents/
   and new instruments work. Tests check that familiar chords give their usual shape.
 - **Drawing on a song happens on a PDF copy in the library.** Words move when the font or key
   changes, and free drawing cannot follow them.
+- **A recording's file name says what it is and which score it belongs to.** A recording cut off by a
+  crash is on disk but not in the library; at the next start it is found by its name and added.
+- **Page turns are learned, not recognised.** You turn the pages once while listening, and the times
+  are stored with that recording (`TimingMap`).
+- **`AudioSession` is the only place that sets up sound** for the metronome, player and recorder, so
+  that starting one does not silence another. The tuner needs a special mode and sets its own.
 - **The metronome counts audio samples,** not screen or timer events, so it does not drift.
 - **The tuner analyses sound in memory** and stores nothing.
 - **Search runs in memory** (`LibraryQuery`), which makes ignoring accents simple.
