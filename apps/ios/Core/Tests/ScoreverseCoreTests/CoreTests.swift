@@ -853,3 +853,136 @@ final class ScanningTests: TemporaryFolderTestCase {
         XCTAssertEqual(Set(black), [0])
     }
 }
+
+final class BackupTests: TemporaryFolderTestCase {
+    private var archive: URL { folder.appendingPathComponent("test.scoreversebackup") }
+
+    private func newFolder() throws -> URL {
+        let url = folder.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func pack(_ repository: LibraryRepository) throws {
+        try BackupArchive.write(repository.backupEntries(workFolder: newFolder()), to: archive)
+    }
+
+    private func restore(into repository: LibraryRepository) throws -> RestoreSummary {
+        let unpacked = try newFolder()
+        try BackupArchive.extract(archive, to: unpacked)
+        return try repository.merge(unpackedBackup: unpacked)
+    }
+
+    /// A library with one of everything.
+    private func makeFullLibrary() throws -> (LibraryRepository, ScoreDocument, MediaItem, Setlist) {
+        let repository = try LibraryRepository(directory: library)
+        let score = try ScoreImporter(directory: library, inspector: StubInspector()).importFile(at: makeSource("L'été.pdf"))
+        try repository.insert(score)
+        try repository.update(score, collectionIDs: [try repository.createCollection(named: "Recital")])
+        try repository.setBookmark(scoreID: score.id, pageIndex: 1, label: "Coda")
+        try AnnotationStore(directory: library).save(
+            PageAnnotation(canvasWidth: 1, canvasHeight: 2, drawing: Data([7])), scoreID: score.id, pageIndex: 2)
+        let setlist = Setlist(name: "Concert", items: [.init(scoreID: score.id)])
+        try repository.save(setlist)
+        try repository.save(Song(body: "{title: Song}"))
+        let item = MediaItem(scoreID: score.id, kind: .audio, title: "Take", fileExtension: "mp3")
+        try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
+        try Data((0..<2_500_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }).write(to: repository.fileURL(for: item))
+        try repository.save(item)
+        try repository.add(MediaNote(time: 1, text: "Breathe"), mediaID: item.id)
+        try repository.save(TimingMap(points: [.init(time: 0, pageIndex: 0), .init(time: 9, pageIndex: 1)]), mediaID: item.id)
+        try repository.add(PracticeSession(scoreID: score.id, start: Date(timeIntervalSince1970: 100), seconds: 60))
+        return (repository, score, item, setlist)
+    }
+
+    func testEverythingComesBackInAnEmptyLibrary() throws {
+        let (old, score, item, _) = try makeFullLibrary()
+        try pack(old)
+        let new = try LibraryRepository(directory: newFolder())
+        XCTAssertEqual(try restore(into: new), RestoreSummary(scores: 1, songs: 1, setlists: 1, recordings: 1))
+        XCTAssertEqual(try new.scores(), try old.scores())
+        XCTAssertEqual(try new.collections(), try old.collections())
+        XCTAssertEqual(try new.setlists(), try old.setlists())
+        XCTAssertEqual(try new.songs(), try old.songs())
+        XCTAssertEqual(try new.bookmarks(scoreID: score.id), try old.bookmarks(scoreID: score.id))
+        XCTAssertEqual(try new.media(scoreID: score.id), try old.media(scoreID: score.id))
+        XCTAssertEqual(try new.notes(mediaID: item.id), try old.notes(mediaID: item.id))
+        XCTAssertEqual(try new.timingMap(mediaID: item.id), try old.timingMap(mediaID: item.id))
+        XCTAssertEqual(try new.practiceSessions(), try old.practiceSessions())
+        XCTAssertEqual(try Data(contentsOf: new.fileURL(for: score)), try Data(contentsOf: old.fileURL(for: score)))
+        XCTAssertEqual(try Data(contentsOf: new.fileURL(for: item)), try Data(contentsOf: old.fileURL(for: item)))
+        XCTAssertEqual(try AnnotationStore(directory: new.directory).load(scoreID: score.id, pageIndex: 2)?.drawing, Data([7]))
+        XCTAssertEqual(try restore(into: new), RestoreSummary(), "A second time adds nothing")
+        XCTAssertEqual(try new.practiceSessions().count, 1)
+    }
+
+    func testNewerWorkIsKept() throws {
+        let (repository, original, item, setlist) = try makeFullLibrary()
+        try pack(repository)
+        var score = original
+        score.title = "New title"
+        try repository.update(score)
+        for bookmark in try repository.bookmarks(scoreID: score.id) { try repository.deleteBookmark(bookmark.id) }
+        try repository.save(Setlist(id: setlist.id, name: "Changed", items: []))
+        try repository.save(TimingMap(points: [.init(time: 5, pageIndex: 2)]), mediaID: item.id)
+        let ink = AnnotationStore(directory: library)
+        try ink.save(PageAnnotation(canvasWidth: 1, canvasHeight: 2, drawing: Data([8])), scoreID: score.id, pageIndex: 2)
+        try repository.deleteSong(try XCTUnwrap(repository.songs().first).id)
+
+        XCTAssertEqual(try restore(into: repository), RestoreSummary(songs: 1))
+        XCTAssertEqual(try repository.scores().map(\.title), ["New title"])
+        XCTAssertEqual(try repository.bookmarks(scoreID: score.id), [])
+        XCTAssertEqual(try repository.setlists().map(\.name), ["Changed"])
+        XCTAssertEqual(try repository.setlists().first?.items, [])
+        XCTAssertEqual(try repository.timingMap(mediaID: item.id).points.map(\.time), [5])
+        XCTAssertEqual(try ink.load(scoreID: score.id, pageIndex: 2)?.drawing, Data([8]))
+    }
+
+    func testMissingPDFIsBroughtBack() throws {
+        let (repository, score, _, _) = try makeFullLibrary()
+        try pack(repository)
+        try repository.removeFile(for: score)
+        XCTAssertEqual(try repository.scores(), [])
+        _ = try restore(into: repository)
+        XCTAssertEqual(try repository.scores().map(\.id), [score.id])
+    }
+
+    func testDamagedFilesAreRefused() throws {
+        let (old, _, _, _) = try makeFullLibrary()
+        try pack(old)
+        let good = try Data(contentsOf: archive)
+        let new = try LibraryRepository(directory: newFolder())
+        var damaged: [Data] = [10, 25, 1000, good.count / 2, good.count - 5, good.count - 1].map { good.prefix($0) }
+        for index in [22, 5000, good.count / 2, good.count - 1] {
+            var copy = good
+            copy[index] ^= 0x10
+            damaged.append(copy)
+        }
+        for data in damaged {
+            try data.write(to: archive)
+            XCTAssertThrowsError(try restore(into: new)) { XCTAssertTrue($0 is BackupError, "\($0)") }
+        }
+        try Data("%PDF-1.7".utf8).write(to: archive)
+        XCTAssertThrowsError(try restore(into: new)) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+        XCTAssertEqual(try new.scores(), [])
+    }
+
+    func testCannotWriteOutsideTheLibrary() throws {
+        for path in ["../evil", "/evil", "a/../../evil", "a//b", ".", ""] {
+            XCTAssertFalse(BackupArchive.isSafe(path), path)
+            try BackupArchive.write([.init(path: path, source: makeSource())], to: archive)
+            XCTAssertThrowsError(try BackupArchive.extract(archive, to: newFolder()))
+        }
+        let (old, score, _, _) = try makeFullLibrary()
+        try old.database.run("UPDATE scores SET file_name = '../evil.pdf' WHERE id = ?", [.text(score.id.uuidString)])
+        try pack(old)
+        XCTAssertThrowsError(try restore(into: LibraryRepository(directory: newFolder())))
+    }
+
+    func testChecksum() {
+        var checksum = CRC32()
+        checksum.add(Data("1234".utf8))
+        checksum.add(Data("56789".utf8))
+        XCTAssertEqual(checksum.value, 0xCBF4_3926)
+    }
+}

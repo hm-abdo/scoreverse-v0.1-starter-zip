@@ -18,7 +18,7 @@ public final class LibraryRepository {
     public let directory: URL
     /// Set when a damaged index was replaced: the name its copy was kept under.
     public private(set) var damagedIndexBackup: String?
-    private var database: SQLiteConnection
+    var database: SQLiteConnection
 
     /// Opens the library, creating or upgrading it if needed. A damaged database
     /// is set aside, never deleted, and rebuilt from the files on disk.
