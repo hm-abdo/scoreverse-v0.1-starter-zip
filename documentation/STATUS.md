@@ -12,7 +12,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core and UI tests passed on both |
 | **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core, simulator and UI tests passed on both |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core, simulator and UI tests passed on both. Recording itself: not tested, needs a microphone |
-| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. The simulator check for dark page edges failed in the last run; corrected, not run yet. Camera: not tested |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core, simulator and UI tests passed on both. Camera: not tested |
 | **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
 | **V0.7** accounts and sync | No: needs a choice of online service | – |
 
