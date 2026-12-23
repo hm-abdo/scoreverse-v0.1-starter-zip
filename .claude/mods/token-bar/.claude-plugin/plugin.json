@@ -1,0 +1,1 @@
+{ "name": "token-bar", "version": "0.1.0", "description": "A bar above the message box showing how full this chat is and how much of the plan's limits is used", "types": "./types/index.d.ts" }
