@@ -104,6 +104,30 @@ public enum PaperCleaner {
         }
     }
 
+    /// Whitens dark strips along the edges, where the table shows beside the
+    /// paper. Only dark areas that touch the edge are removed, and only close to
+    /// it, so notes near the margin stay.
+    public static func removeDarkEdges(_ pixels: inout [UInt8], width: Int, height: Int) {
+        guard width > 0, height > 0, pixels.count == width * height else { return }
+        let (bandX, bandY) = (max(1, width * 3 / 100), max(1, height * 3 / 100))
+        var waiting: [Int] = []
+        func visit(_ x: Int, _ y: Int) {
+            guard x >= 0, y >= 0, x < width, y < height,
+                  x < bandX || x >= width - bandX || y < bandY || y >= height - bandY else { return }
+            let index = y * width + x
+            // Light gray too: the border between table and paper is blurred.
+            guard pixels[index] < 225 else { return }
+            pixels[index] = 255
+            waiting.append(index)
+        }
+        for x in 0..<width { visit(x, 0); visit(x, height - 1) }
+        for y in 0..<height { visit(0, y); visit(width - 1, y) }
+        while let index = waiting.popLast() {
+            let (x, y) = (index % width, index / width)
+            visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1)
+        }
+    }
+
     /// The brightness of the paper itself in each block. Ink covers little of a
     /// block, so its brighter pixels show the paper.
     private static func paperBrightness(

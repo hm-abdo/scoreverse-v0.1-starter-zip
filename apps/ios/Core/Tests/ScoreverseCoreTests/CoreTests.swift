@@ -843,6 +843,29 @@ final class ScanningTests: TemporaryFolderTestCase {
         }
     }
 
+    func testRemovesTableAtTheEdgesButNotNotes() {
+        let (width, height) = (400, 600)
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        func fill(_ xs: Range<Int>, _ ys: Range<Int>, _ value: UInt8) {
+            for y in ys { for x in xs { pixels[y * width + x] = value } }
+        }
+        // A slanted strip along the top, a straight one on the left, and a blurred border.
+        for x in 0..<width { fill(x..<x + 1, 0..<(1 + x * 12 / width), 0) }
+        fill(0..<5, 0..<height, 0)
+        fill(5..<7, 0..<height, 190)
+        // A note inside the margin, and a staff that runs into the left strip.
+        fill(200..<206, 14..<17, 0)
+        fill(0..<300, 300..<302, 0)
+        PaperCleaner.removeDarkEdges(&pixels, width: width, height: height)
+        func dark(_ xs: Range<Int>, _ ys: Range<Int>) -> Int {
+            ys.reduce(0) { sum, y in sum + xs.filter { pixels[y * width + $0] < 250 }.count }
+        }
+        XCTAssertEqual(dark(0..<width, 0..<13), 0)
+        XCTAssertEqual(dark(0..<12, 0..<height), 0)
+        XCTAssertEqual(dark(200..<206, 14..<17), 18, "The note stays")
+        XCTAssertEqual(dark(12..<300, 300..<302), 576, "The staff stays")
+    }
+
     func testUnusualSizes() {
         for (width, height) in [(1, 1), (3, 500), (7, 9), (101, 8)] {
             var pixels = [UInt8](repeating: 180, count: width * height)

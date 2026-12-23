@@ -10,10 +10,10 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.1** import, reader, per-page ink, settings | Yes | Core and simulator tests passed. README acceptance test on a real iPad: not done |
 | **V0.2** SQLite library, search, collections, details, thumbnails, bookmarks, full screen, iPhone layout | Yes | Core tests passed. UI tests passed on both |
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core and UI tests passed on both |
-| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. UI test passed on iPhone; on iPad up to the chord picker, corrected test not run yet |
+| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core, simulator and UI tests passed on both |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core, simulator and UI tests passed on both. Recording itself: not tested, needs a microphone |
-| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. Of the PDF test, the check that an unreadable photo is refused is corrected but not run yet. Camera: not tested |
-| **V0.7** backup and restore in one file | Yes | Core tests passed. Compiled on the Mac; UI tests not run yet |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core tests passed. UI test passed on iPad; in the last run it failed on iPhone, and dark page edges were found. Both corrected, not run yet. Camera: not tested |
+| **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
 | **V0.7** accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm

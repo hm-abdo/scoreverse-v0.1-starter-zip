@@ -48,11 +48,11 @@ enum DemoLibrary {
         return ScoreLibraryStore(directory: folder)
     }
 
-    /// A 20 second recording that turns the page at 2 and 4 seconds, and some history.
+    /// A five minute recording that turns the page at 2 and 4 seconds, and some history.
     private static func addPractice(to scoreID: UUID, in repository: LibraryRepository) throws {
         let item = MediaItem(scoreID: scoreID, kind: .recording, title: "Slow take", fileExtension: "caf")
         try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
-        try writeTone(seconds: 20, to: repository.fileURL(for: item))
+        try writeTone(seconds: 300, to: repository.fileURL(for: item))
         try repository.save(item)
         try repository.save(
             TimingMap(points: [.init(time: 0, pageIndex: 0), .init(time: 2, pageIndex: 1), .init(time: 4, pageIndex: 2)]),
@@ -66,14 +66,15 @@ enum DemoLibrary {
     }
 
     /// In the same format as the app's own recordings.
-    static func writeTone(seconds: Double, to url: URL) throws {
+    static func writeTone(seconds: Int, to url: URL) throws {
         let file = try AVAudioFile(forWriting: url, settings: SoundRecorder.settings)
-        let count = AVAudioFrameCount(seconds * file.processingFormat.sampleRate)
+        // One second of sound, written as often as needed.
+        let count = AVAudioFrameCount(file.processingFormat.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: count),
               let samples = buffer.floatChannelData?[0] else { throw CocoaError(.fileWriteUnknown) }
         buffer.frameLength = count
         for index in 0..<Int(count) { samples[index] = 0.1 * sinf(Float(index % 44_100) * 2 * .pi * 440 / 44_100) }
-        try file.write(from: buffer)
+        for _ in 0..<Int(seconds) { try file.write(from: buffer) }
     }
 
     /// With `-demoScan`, the scanner starts with a photo, since the simulator has no camera.

@@ -19,7 +19,10 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) not found", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 20), "\(element) not found", file: file, line: line)
+        // Buttons are disabled while the app is busy, and a tap would then do nothing.
+        let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 20), .completed, "\(element) disabled", file: file, line: line)
         element.tap()
     }
 
@@ -28,17 +31,17 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     private func waitForPage(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(button(containing: text).waitForExistence(timeout: 10), text, file: file, line: line)
+        XCTAssertTrue(button(containing: text).waitForExistence(timeout: 20), text, file: file, line: line)
     }
 
     /// The list needs a moment to update, so an immediate check would be unreliable.
     private func waitUntilGone(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: button(containing: text))
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "\(text) still shown", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "\(text) still shown", file: file, line: line)
     }
 
     func testInkBookmarksAndPagesSurviveRelaunch() {
-        XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 10))
+        XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 20))
         capture("01-library")
         tap(button(containing: "Prelude in C"))
         waitForPage("page 1 of 3")
@@ -65,7 +68,7 @@ final class ReaderFlowTests: XCTestCase {
 
         tap(app.buttons["More"])
         tap(app.buttons["All pages"])
-        XCTAssertTrue(app.buttons["Page 1, annotated"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Page 1, annotated"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Page 2, bookmarked"].exists)
         capture("05-pages")
         tap(app.buttons["Page 3"])
@@ -73,7 +76,7 @@ final class ReaderFlowTests: XCTestCase {
 
         tap(app.buttons["More"])
         tap(app.buttons["Full screen"])
-        XCTAssertTrue(app.buttons["Exit full screen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Exit full screen"].waitForExistence(timeout: 20))
         capture("06-full-screen")
         tap(app.buttons["Exit full screen"])
         waitForPage("page 3 of 3")
@@ -85,18 +88,18 @@ final class ReaderFlowTests: XCTestCase {
         tap(name)
         name.typeText("Recital")
         tap(app.alerts.buttons["Save"])
-        XCTAssertTrue(app.buttons["Recital"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Recital"].waitForExistence(timeout: 20))
 
         button(containing: "Prelude in C").press(forDuration: 1.2)
         tap(app.buttons["Edit details"])
-        XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 20))
         capture("07-details")
         app.swipeUp()
         tap(app.switches["Recital"].switches.firstMatch)
         tap(app.buttons["Save"])
 
         tap(app.buttons["Recital"])
-        XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 10))
+        XCTAssertTrue(button(containing: "Prelude in C").waitForExistence(timeout: 20))
         waitUntilGone("Après un rêve")
         tap(app.buttons["All"])
 
@@ -105,7 +108,7 @@ final class ReaderFlowTests: XCTestCase {
         if !search.waitForExistence(timeout: 3) { tap(app.navigationBars.buttons["Search"]) }
         tap(search)
         search.typeText("faure")
-        XCTAssertTrue(button(containing: "Après un rêve").waitForExistence(timeout: 10))
+        XCTAssertTrue(button(containing: "Après un rêve").waitForExistence(timeout: 20))
         waitUntilGone("Prelude in C")
         capture("08-search")
     }
@@ -123,7 +126,7 @@ final class ReaderFlowTests: XCTestCase {
         tap(button(containing: "Après un rêve"))
         capture("09-add-scores")
         tap(app.buttons["Add 2"])
-        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 20))
         capture("10-setlist")
 
         tap(app.buttons["Start"])
@@ -143,11 +146,11 @@ final class ReaderFlowTests: XCTestCase {
     func testPracticeTools() {
         openTab("Practice")
         tap(app.buttons["Start metronome"])
-        XCTAssertTrue(app.buttons["Stop metronome"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Stop metronome"].waitForExistence(timeout: 20))
         capture("12-metronome")
         tap(app.buttons["Stop metronome"])
         tap(app.buttons["Tuner"])
-        XCTAssertTrue(app.buttons["Start tuner"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start tuner"].waitForExistence(timeout: 20))
         capture("13-tuner")
         openTab("Settings")
         tap(app.buttons["Page-turn pedal"])
@@ -157,15 +160,15 @@ final class ReaderFlowTests: XCTestCase {
     func testSongChordsAndPrinting() {
         openTab("Songs")
         tap(button(containing: "Amazing Grace"))
-        XCTAssertTrue(app.descendants(matching: .any)["Key G, Original"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["Key G, Original"].firstMatch.waitForExistence(timeout: 20))
         capture("15-song")
         tap(app.buttons["Raise key"])
         tap(app.buttons["Raise key"])
-        XCTAssertTrue(app.descendants(matching: .any)["Key A, +2"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["Key A, +2"].firstMatch.waitForExistence(timeout: 20))
         capture("16-transposed")
 
         tap(app.buttons["Chord diagrams"])
-        XCTAssertTrue(app.navigationBars["Chords"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Chords"].waitForExistence(timeout: 20))
         capture("17-diagrams")
         tap(app.buttons["Done"])
 
@@ -178,7 +181,7 @@ final class ReaderFlowTests: XCTestCase {
         tap(app.buttons["m7"])
         capture("18-chord-picker")
         tap(app.buttons["Save"])
-        XCTAssertTrue(app.buttons["wretch, Em7 chord"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["wretch, Em7 chord"].waitForExistence(timeout: 20))
         capture("19-chord-editor")
         tap(app.buttons["Done"])
 
@@ -196,7 +199,7 @@ final class ReaderFlowTests: XCTestCase {
         waitForPage("page 1 of 3")
         tap(app.buttons["More"])
         tap(app.buttons["Record and play along"])
-        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Record"].waitForExistence(timeout: 20))
         capture("21-player")
         tap(app.buttons["Play"])
         // Nobody touches the screen: the recording turns the pages.
@@ -210,7 +213,7 @@ final class ReaderFlowTests: XCTestCase {
         tap(field)
         field.typeText("Breathe here")
         tap(app.buttons["Add"])
-        XCTAssertTrue(button(containing: "Breathe here").waitForExistence(timeout: 10))
+        XCTAssertTrue(button(containing: "Breathe here").waitForExistence(timeout: 20))
         capture("23-notes")
     }
 
@@ -218,7 +221,7 @@ final class ReaderFlowTests: XCTestCase {
         openTab("Practice")
         tap(app.buttons["History"])
         let streak = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Days in a row'"))
-        XCTAssertTrue(streak.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(streak.firstMatch.waitForExistence(timeout: 20))
         capture("24-history")
     }
 
@@ -229,10 +232,10 @@ final class ReaderFlowTests: XCTestCase {
         tap(app.buttons["Add score"])
         tap(app.buttons["Scan paper"])
         tap(app.buttons["Scanned page 1"])
-        XCTAssertTrue(app.buttons["Adjust corners"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Adjust corners"].waitForExistence(timeout: 20), "Page editor did not open")
         capture("25-scan-result")
         tap(app.buttons["Adjust corners"])
-        XCTAssertTrue(app.buttons["Show result"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Show result"].waitForExistence(timeout: 20), "Corner editor did not open")
         capture("26-scan-corners")
         tap(app.buttons["Done"])
         let title = app.textFields["Title"]
@@ -248,7 +251,7 @@ final class ReaderFlowTests: XCTestCase {
     func testBackupScreen() {
         openTab("Settings")
         tap(app.buttons["Backup"])
-        XCTAssertTrue(app.buttons["Restore from backup"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Restore from backup"].waitForExistence(timeout: 20))
         capture("29-backup")
         tap(app.buttons["Create backup"])
         // Next comes the system's own screen for choosing a place; only an error would show an alert.

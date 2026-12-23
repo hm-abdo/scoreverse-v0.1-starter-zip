@@ -93,6 +93,7 @@ enum ScanProcessor {
         }
         try withContext { $0.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height)) }
         PaperCleaner.clean(&pixels, width: width, height: height, blackAndWhite: blackAndWhite)
+        PaperCleaner.removeDarkEdges(&pixels, width: width, height: height)
         return try withContext { context in
             guard let result = context.makeImage() else { throw Failure.unreadable }
             return result
