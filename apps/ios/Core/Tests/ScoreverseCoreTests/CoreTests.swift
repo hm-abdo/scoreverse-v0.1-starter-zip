@@ -866,6 +866,17 @@ final class ScanningTests: TemporaryFolderTestCase {
         XCTAssertEqual(dark(12..<300, 300..<302), 576, "The staff stays")
     }
 
+    func testRemovesTableBehindABlankOuterLine() {
+        // Straightening a photo can leave one blank line around the picture.
+        let (width, height) = (400, 600)
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        for y in 1..<height - 1 {
+            for x in 1..<width - 1 where x < 6 || y < 8 || x >= width - 6 || y >= height - 8 { pixels[y * width + x] = 0 }
+        }
+        PaperCleaner.removeDarkEdges(&pixels, width: width, height: height)
+        XCTAssertEqual(pixels.filter { $0 < 250 }.count, 0)
+    }
+
     func testUnusualSizes() {
         for (width, height) in [(1, 1), (3, 500), (7, 9), (101, 8)] {
             var pixels = [UInt8](repeating: 180, count: width * height)

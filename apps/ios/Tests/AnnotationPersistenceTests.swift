@@ -230,10 +230,20 @@ final class ScanProcessorTests: XCTestCase {
         page.corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
         let found = try ScanProcessor.render(page)
         let bytes = try XCTUnwrap(found.dataProvider?.data as Data?)
+        let (width, height) = (found.width, found.height)
+        func profile(_ place: (Int) -> (x: Int, y: Int), depth: Int) -> [UInt8] {
+            (0..<depth).map { let p = place($0); return bytes[p.y * found.bytesPerRow + p.x] }
+        }
         for step in 1..<20 {
-            let x = found.width * step / 20, y = found.height * step / 20
-            for (name, column, row) in [("top", x, 3), ("bottom", x, found.height - 4), ("left", 3, y), ("right", found.width - 4, y)] {
-                XCTAssertGreaterThan(bytes[row * found.bytesPerRow + column], 150, "\(name) edge at \(step)/20")
+            let x = width * step / 20, y = height * step / 20
+            // The outer 2 % is empty paper on this page, so nothing there may be dark.
+            for (name, values) in [
+                ("top", profile({ (x, $0) }, depth: height / 50)),
+                ("bottom", profile({ (x, height - 1 - $0) }, depth: height / 50)),
+                ("left", profile({ ($0, y) }, depth: width / 50)),
+                ("right", profile({ (width - 1 - $0, y) }, depth: width / 50))
+            ] {
+                XCTAssertGreaterThan(try XCTUnwrap(values.min()), 150, "\(name) edge at \(step)/20, from the edge inwards: \(values), corners \(page.corners.points)")
             }
         }
         page.corners = try XCTUnwrap(PageCorners(topLeft: c[0], topRight: c[1], bottomRight: c[2], bottomLeft: c[3]))

@@ -120,8 +120,11 @@ public enum PaperCleaner {
             pixels[index] = 255
             waiting.append(index)
         }
-        for x in 0..<width { visit(x, 0); visit(x, height - 1) }
-        for y in 0..<height { visit(0, y); visit(width - 1, y) }
+        // Start a few pixels deep, because the outermost line can be blank.
+        for depth in 0..<min(4, width, height) {
+            for x in 0..<width { visit(x, depth); visit(x, height - 1 - depth) }
+            for y in 0..<height { visit(depth, y); visit(width - 1 - depth, y) }
+        }
         while let index = waiting.popLast() {
             let (x, y) = (index % width, index / width)
             visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1)

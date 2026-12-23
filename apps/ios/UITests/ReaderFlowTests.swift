@@ -171,6 +171,9 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Chords"].waitForExistence(timeout: 20))
         capture("17-diagrams")
         tap(app.buttons["Done"])
+        // The song cannot be tapped reliably while the chord window is still closing.
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Chords"])
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 20), .completed, "Chord window did not close")
 
         tap(app.buttons["Edit song"])
         tap(app.buttons["Chords"])
