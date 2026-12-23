@@ -226,6 +226,17 @@ final class ScanProcessorTests: XCTestCase {
             let darkest = stride(from: 0.10, through: 0.18, by: 0.0005).map { brightness(x, $0) }.min()
             XCTAssertLessThan(try XCTUnwrap(darkest), 60, "Staff line at \(x)")
         }
+        // Found automatically, the page must not keep a dark line of the table at its edges.
+        page.corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
+        let found = try ScanProcessor.render(page)
+        let bytes = try XCTUnwrap(found.dataProvider?.data as Data?)
+        for step in 1..<20 {
+            let x = found.width * step / 20, y = found.height * step / 20
+            for (name, column, row) in [("top", x, 3), ("bottom", x, found.height - 4), ("left", 3, y), ("right", found.width - 4, y)] {
+                XCTAssertGreaterThan(bytes[row * found.bytesPerRow + column], 150, "\(name) edge at \(step)/20")
+            }
+        }
+        page.corners = try XCTUnwrap(PageCorners(topLeft: c[0], topRight: c[1], bottomRight: c[2], bottomLeft: c[3]))
         page.turns = 1
         let turned = try ScanProcessor.render(page)
         XCTAssertEqual([turned.width, turned.height], [image.height, image.width])

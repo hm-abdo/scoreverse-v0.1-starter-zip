@@ -811,6 +811,7 @@ final class ScanningTests: TemporaryFolderTestCase {
         var corners = PageCorners.full
         corners.move(0, to: .init(x: 0.2, y: -3))
         XCTAssertEqual(corners.points[0], .init(x: 0.2, y: 0))
+        XCTAssertEqual(PageCorners.full.inset(by: 0.1).points[2], .init(x: 0.95, y: 0.95))
         let before = corners
         corners.move(0, to: .init(x: 0.9, y: 0.95))
         XCTAssertEqual(corners, before)

@@ -44,7 +44,7 @@ struct PracticeHistoryView: View {
 
     private func figure(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.title.bold()).monospacedDigit()
+            Text(value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

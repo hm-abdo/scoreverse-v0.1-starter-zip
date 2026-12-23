@@ -38,6 +38,14 @@ public struct PageCorners: Equatable, Hashable, Sendable {
         if moved.isUsable { self = moved }
     }
 
+    /// Slightly smaller, so that no line of the table remains along the edges.
+    public func inset(by part: Double) -> PageCorners {
+        let center = Point(x: points.map(\.x).reduce(0, +) / 4, y: points.map(\.y).reduce(0, +) / 4)
+        return PageCorners(unchecked: points.map {
+            Point(x: $0.x + (center.x - $0.x) * part, y: $0.y + (center.y - $0.y) * part)
+        })
+    }
+
     private static func clamped(_ point: Point) -> Point {
         Point(x: min(1, max(0, point.x)), y: min(1, max(0, point.y)))
     }

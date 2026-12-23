@@ -110,7 +110,7 @@ struct ChordPicker: View {
 
     private func choice(_ label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label).frame(minWidth: 20, maxWidth: .infinity, minHeight: 28)
+            Text(label).lineLimit(1).minimumScaleFactor(0.5).frame(minWidth: 20, maxWidth: .infinity, minHeight: 28)
         }
         // Borderless styles keep each button in a form row separate.
         .buttonStyle(.bordered)
