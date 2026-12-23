@@ -12,6 +12,7 @@ final class ScoreLibraryStore: ObservableObject {
 
     @Published private(set) var scores: [ScoreDocument] = []
     @Published private(set) var collections: [ScoreCollection] = []
+    @Published private(set) var setlists: [Setlist] = []
     @Published private(set) var isImporting = false
     @Published var notice: Notice?
 
@@ -120,6 +121,20 @@ final class ScoreLibraryStore: ObservableObject {
         change("Collection not deleted") { try $0.deleteCollection(collection.id) }
     }
 
+    // MARK: Setlists
+
+    func setlist(_ id: UUID) -> Setlist? {
+        setlists.first { $0.id == id }
+    }
+
+    func save(_ setlist: Setlist) {
+        change("Setlist not saved") { try $0.save(setlist) }
+    }
+
+    func deleteSetlist(_ setlist: Setlist) {
+        change("Setlist not deleted") { try $0.deleteSetlist(setlist.id) }
+    }
+
     // MARK: Bookmarks
 
     func bookmarks(for scoreID: UUID) -> [Bookmark] {
@@ -155,6 +170,7 @@ final class ScoreLibraryStore: ObservableObject {
     private func reload() throws {
         guard let repository else { return }
         let (scores, collections) = (try repository.scores(), try repository.collections())
+        setlists = try repository.setlists()
         self.scores = scores
         self.collections = collections
     }

@@ -35,12 +35,7 @@ final class AnnotationController: NSObject {
         canvases.values.forEach(applyMode)
 
         toolPicker.setVisible(isAnnotating, forFirstResponder: pdfView)
-        if isAnnotating {
-            pdfView.becomeFirstResponder()
-        } else {
-            pdfView.resignFirstResponder()
-            saveAll()
-        }
+        if isAnnotating { pdfView.becomeFirstResponder() } else { saveAll() }
     }
 
     func clearPage(_ pageIndex: Int) {

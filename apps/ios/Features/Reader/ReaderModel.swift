@@ -14,9 +14,10 @@ final class ReaderModel: ObservableObject {
     private weak var pdfView: PDFView?
     private var pageChanges: AnyCancellable?
 
-    init(score: ScoreDocument, fileURL: URL, annotations store: AnnotationStore) {
+    init(score: ScoreDocument, fileURL: URL, annotations store: AnnotationStore, startsAtEnd: Bool = false) {
         document = PDFDocument(url: fileURL)
         pageCount = document?.pageCount ?? 0
+        if startsAtEnd { pageIndex = max(0, pageCount - 1) }
         annotations = AnnotationController(scoreID: score.id, store: store) { [weak self] message in
             // Errors can arise while SwiftUI or PDFKit is mid-update; report after it.
             Task { @MainActor in self?.errorMessage = message }
@@ -29,6 +30,9 @@ final class ReaderModel: ObservableObject {
             .publisher(for: .PDFViewPageChanged, object: view)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updatePageIndex() }
+        // The view can only move to a page once it is on screen.
+        let start = pageIndex
+        if start > 0 { Task { [weak self] in self?.go(toPage: start) } }
     }
 
     func turnPage(by offset: Int) {

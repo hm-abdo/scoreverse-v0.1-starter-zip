@@ -3,13 +3,20 @@ import SwiftUI
 
 struct ScoreReaderView: View {
     let score: ScoreDocument
+    @Binding var isFullScreen: Bool
+    /// The neighbouring scores in a setlist, if any.
+    let previousTitle: String?
+    let nextTitle: String?
+    /// Moves to another score: +1 for the next one, -1 for the previous.
+    let onChangeScore: (_ offset: Int, _ startsAtEnd: Bool) -> Void
     @EnvironmentObject private var library: ScoreLibraryStore
+    @EnvironmentObject private var metronome: MetronomeEngine
     @StateObject private var model: ReaderModel
+    @AppStorage(SettingsKey.pedalMapping) private var pedalMapping: String?
     @AppStorage(SettingsKey.drawWithFinger) private var drawWithFinger = true
     @Environment(\.scenePhase) private var scenePhase
     @State private var bookmarks: [Bookmark] = []
     @State private var isAnnotating = false
-    @State private var isFullScreen = false
     @State private var showingPages = false
     @State private var showingDetails = false
     @State private var confirmingClear = false
@@ -17,10 +24,40 @@ struct ScoreReaderView: View {
     @State private var bookmarkName = ""
     private let thumbnailer: PageThumbnailer
 
-    init(score: ScoreDocument, fileURL: URL, annotations: AnnotationStore) {
+    init(
+        score: ScoreDocument, fileURL: URL, annotations: AnnotationStore,
+        isFullScreen: Binding<Bool>, startsAtEnd: Bool,
+        previousTitle: String?, nextTitle: String?,
+        onChangeScore: @escaping (_ offset: Int, _ startsAtEnd: Bool) -> Void
+    ) {
         self.score = score
+        _isFullScreen = isFullScreen
+        self.previousTitle = previousTitle
+        self.nextTitle = nextTitle
+        self.onChangeScore = onChangeScore
         thumbnailer = PageThumbnailer(url: fileURL)
-        _model = StateObject(wrappedValue: ReaderModel(score: score, fileURL: fileURL, annotations: annotations))
+        _model = StateObject(wrappedValue: ReaderModel(
+            score: score, fileURL: fileURL, annotations: annotations, startsAtEnd: startsAtEnd
+        ))
+    }
+
+    /// False while a sheet or dialog is open, so pedals and typing go there instead.
+    private var acceptsKeys: Bool {
+        !showingPages && !showingDetails && !confirmingClear && !namingBookmark && model.errorMessage == nil
+    }
+
+    /// Every way of turning pages ends up here.
+    private func perform(_ command: ReaderCommand) {
+        switch command {
+        case .nextPage:
+            if model.pageIndex < model.pageCount - 1 { model.turnPage(by: 1) } else if nextTitle != nil { onChangeScore(1, false) }
+        case .previousPage:
+            if model.pageIndex > 0 { model.turnPage(by: -1) } else if previousTitle != nil { onChangeScore(-1, true) }
+        case .nextScore:
+            if nextTitle != nil { onChangeScore(1, false) }
+        case .previousScore:
+            if previousTitle != nil { onChangeScore(-1, false) }
+        }
     }
 
     private var currentBookmark: Bookmark? { bookmarks.first { $0.pageIndex == model.pageIndex } }
@@ -38,11 +75,7 @@ struct ScoreReaderView: View {
                 library.markOpened(score)
                 bookmarks = library.bookmarks(for: score.id)
             }
-            .onDisappear {
-                model.annotations.saveAll()
-                keepScreenOn(false)
-            }
-            .onChange(of: isFullScreen) { _, fullScreen in keepScreenOn(fullScreen) }
+            .onDisappear { model.annotations.saveAll() }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { model.annotations.saveAll() }
             }
@@ -84,7 +117,14 @@ struct ScoreReaderView: View {
                 description: Text("The PDF is missing or damaged. Delete it from the library and import it again.")
             )
         } else {
-            PDFReaderView(model: model, isAnnotating: isAnnotating, drawWithFinger: drawWithFinger)
+            PDFReaderView(
+                model: model,
+                isAnnotating: isAnnotating,
+                drawWithFinger: drawWithFinger,
+                acceptsKeys: acceptsKeys,
+                pedalMapping: PedalMapping(encoded: pedalMapping),
+                onCommand: perform
+            )
                 .ignoresSafeArea(edges: isFullScreen ? .all : .bottom)
                 .overlay(alignment: .topTrailing) {
                     if isFullScreen {
@@ -119,10 +159,10 @@ struct ScoreReaderView: View {
             .accessibilityIdentifier("pageIndicator")
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { model.turnPage(by: -1) } label: { Label("Previous page", systemImage: "chevron.up") }
-                .disabled(model.pageIndex == 0)
-            Button { model.turnPage(by: 1) } label: { Label("Next page", systemImage: "chevron.down") }
-                .disabled(model.pageIndex >= model.pageCount - 1)
+            Button { perform(.previousPage) } label: { Label("Previous page", systemImage: "chevron.up") }
+                .disabled(model.pageIndex == 0 && previousTitle == nil)
+            Button { perform(.nextPage) } label: { Label("Next page", systemImage: "chevron.down") }
+                .disabled(model.pageIndex >= model.pageCount - 1 && nextTitle == nil)
             Button { isAnnotating.toggle() } label: {
                 Label(
                     isAnnotating ? "Stop annotating" : "Annotate",
@@ -130,6 +170,17 @@ struct ScoreReaderView: View {
                 )
             }
             Menu {
+                if let nextTitle {
+                    Button { perform(.nextScore) } label: { Label("Next: \(nextTitle)", systemImage: "forward.end") }
+                }
+                if let previousTitle {
+                    Button { perform(.previousScore) } label: {
+                        Label("Previous: \(previousTitle)", systemImage: "backward.end")
+                    }
+                }
+                Button { metronome.toggle() } label: {
+                    Label(metronome.isRunning ? "Stop metronome" : "Start metronome", systemImage: "metronome")
+                }
                 Button { openPages() } label: { Label("All pages", systemImage: "square.grid.2x2") }
                 bookmarkButton
                 Button { isFullScreen = true } label: {
@@ -176,10 +227,5 @@ struct ScoreReaderView: View {
         let label = trimmed.isEmpty ? "Page \(model.pageIndex + 1)" : trimmed
         library.setBookmark(scoreID: score.id, pageIndex: model.pageIndex, label: label)
         bookmarks = library.bookmarks(for: score.id)
-    }
-
-    /// In full screen the music stays lit, however long the piece is.
-    private func keepScreenOn(_ on: Bool) {
-        UIApplication.shared.isIdleTimerDisabled = on
     }
 }

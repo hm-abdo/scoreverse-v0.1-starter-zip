@@ -1,0 +1,47 @@
+import ScoreverseCore
+import SwiftUI
+
+/// Plays one score, or the scores of a setlist one after another.
+struct PerformanceView: View {
+    struct Entry: Identifiable {
+        let id: UUID
+        let score: ScoreDocument
+    }
+
+    let entries: [Entry]
+    @EnvironmentObject private var library: ScoreLibraryStore
+    @State private var index = 0
+    @State private var startsAtEnd = false
+    @State private var isFullScreen = false
+
+    var body: some View {
+        Group {
+            if entries.indices.contains(index) {
+                let entry = entries[index]
+                ScoreReaderView(
+                    score: entry.score,
+                    fileURL: library.fileURL(for: entry.score),
+                    annotations: library.annotations,
+                    isFullScreen: $isFullScreen,
+                    startsAtEnd: startsAtEnd,
+                    previousTitle: title(at: index - 1),
+                    nextTitle: title(at: index + 1)
+                ) { offset, startsAtEnd in
+                    self.startsAtEnd = startsAtEnd
+                    index += offset
+                }
+                // A new identity gives each score its own fresh reader.
+                .id(entry.id)
+            } else {
+                ContentUnavailableView("No scores to play", systemImage: "music.note.list")
+            }
+        }
+        // In full screen the music stays lit, however long the piece is.
+        .onChange(of: isFullScreen) { _, fullScreen in UIApplication.shared.isIdleTimerDisabled = fullScreen }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private func title(at index: Int) -> String? {
+        entries.indices.contains(index) ? entries[index].score.title : nil
+    }
+}

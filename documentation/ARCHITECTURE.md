@@ -6,7 +6,9 @@ apps/ios/
 ├── App/                   Entry point and main navigation
 ├── Features/
 │   ├── Library/           Library screen, details, collections, thumbnails, PDF checking
-│   ├── Reader/            PDF screen, page overview
+│   ├── Reader/            PDF screen, page overview, playing a setlist, pedal input
+│   ├── Setlists/          Setlist list and editor
+│   ├── MusicTools/        Metronome and tuner
 │   ├── Annotation/        Ink: one canvas per page, autosave
 │   └── Settings/          Theme, finger drawing
 ├── Core/                  Swift package "ScoreverseCore": data and file rules
@@ -26,7 +28,7 @@ Folders for later modules (`backend/`, `ai-engine/`, …) are created with their
 
 ```text
 Documents/
-├── score-library.sqlite                  Library index: scores, collections, bookmarks
+├── score-library.sqlite                  Library index: scores, collections, bookmarks, setlists
 ├── score-library.json                    V0.1 list; read once, then kept as a backup
 ├── <score id>-<title>.pdf                Imported copy; never modified
 └── Annotations/<score id>/page-<n>.json  Ink for page n, starting at 1
@@ -43,6 +45,11 @@ Documents/
   `schema` list; never edit a released step.
 - **Upgrades are all or nothing.** The V0.1 list is imported in the same transaction that creates
   the tables, so an interrupted upgrade simply runs again.
+- **Page turning has one entry point.** Buttons and pedals all become a `ReaderCommand`, so later
+  inputs such as face gestures need no change to the reader. Pedals act as keyboards; their key
+  mapping is a small setting, so it is not in the database.
+- **The metronome counts audio samples,** not screen or timer events, so it does not drift.
+- **The tuner analyses sound in memory** and stores nothing.
 - **Search runs in memory** (`LibraryQuery`), which makes ignoring accents simple.
 - **Damaged data is never overwritten.** A broken library index is set aside and rebuilt from
   the V0.1 list and the PDFs; collections, bookmarks and details stay only in the set-aside copy. A page whose ink cannot be read is locked against drawing.

@@ -109,4 +109,53 @@ final class ReaderFlowTests: XCTestCase {
         waitUntilGone("Prelude in C")
         capture("08-search")
     }
+
+    func testSetlistPlaysThroughWithKeyboard() {
+        openTab("Setlists")
+        tap(app.navigationBars.buttons["New setlist"])
+        let name = app.alerts.textFields.firstMatch
+        tap(name)
+        name.typeText("Concert")
+        tap(app.alerts.buttons["Save"])
+        tap(button(containing: "Concert"))
+        tap(app.buttons["Add scores"].firstMatch)
+        tap(button(containing: "Prelude in C"))
+        tap(button(containing: "Après un rêve"))
+        capture("09-add-scores")
+        tap(app.buttons["Add 2"])
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 10))
+        capture("10-setlist")
+
+        tap(app.buttons["Start"])
+        waitForPage("Prelude in C, page 1 of 3")
+        // A pedal is a keyboard to the iPad, so key presses stand in for one.
+        app.typeKey(.rightArrow, modifierFlags: [])
+        waitForPage("Prelude in C, page 2 of 3")
+        app.typeKey(.pageDown, modifierFlags: [])
+        waitForPage("Prelude in C, page 3 of 3")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        waitForPage("Après un rêve, page 1 of 12")
+        capture("11-next-score")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        waitForPage("Prelude in C, page 3 of 3")
+    }
+
+    func testPracticeTools() {
+        openTab("Practice")
+        tap(app.buttons["Start metronome"])
+        XCTAssertTrue(app.buttons["Stop metronome"].waitForExistence(timeout: 10))
+        capture("12-metronome")
+        tap(app.buttons["Stop metronome"])
+        tap(app.buttons["Tuner"])
+        XCTAssertTrue(app.buttons["Start tuner"].waitForExistence(timeout: 10))
+        capture("13-tuner")
+        openTab("Settings")
+        tap(app.buttons["Page-turn pedal"])
+        capture("14-pedal")
+    }
+
+    /// Tabs are at the top on iPad and at the bottom on iPhone.
+    private func openTab(_ name: String) {
+        tap(app.buttons[name].firstMatch)
+    }
 }

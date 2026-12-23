@@ -24,6 +24,9 @@ struct SettingsView: View {
                 } footer: {
                     Text("Turn this off if you use Apple Pencil: your finger then scrolls the score while you annotate.")
                 }
+                Section {
+                    NavigationLink("Page-turn pedal") { PedalSettingsView() }
+                }
                 Section("About") {
                     LabeledContent("Scores on this device", value: "\(library.scores.count)")
                     LabeledContent("Version", value: version)

@@ -131,13 +131,12 @@ score count matches, then keep the JSON as a backup. Ink files keep their presen
 | `scores` | id, title, composer, arranger, instrument, musical_key, difficulty, page_count, file_name, is_favorite, date_added, last_opened | V0.2 |
 | `collections`, `collection_scores` | name; score | V0.2 |
 | `bookmarks` | score, page, label | V0.2 |
-| `setlists`, `setlist_items` | name, notes; score or song, position | V0.3 |
+| `setlists`, `setlist_items` | name, notes; score, position (songs join in V0.4) | V0.3 |
 | `songs` | title, artist, key, capo, body (ChordPro text), style, linked score | V0.4 |
 | `media` | score or song, kind (recording, audio, video), file_name, duration | V0.5 |
 | `media_notes` | media, time, text | V0.5 |
 | `timing_maps` | media, target score or song, points | V0.5 |
 | `practice_sessions` | score, started_at, seconds | V0.5 |
-| `page_turn_profiles` | input, action, sensitivity, delay | V0.3 |
 
 Added to every synced table in V0.7: `revision`, `updated_at`, `deleted_at`, `dirty`. Deletions are
 kept as markers, otherwise a deleted score would return from another device.

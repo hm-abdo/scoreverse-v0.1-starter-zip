@@ -3,6 +3,9 @@ import SwiftUI
 enum SettingsKey {
     static let appearance = "appearance"
     static let drawWithFinger = "drawWithFinger"
+    static let pedalMapping = "pedalMapping"
+    static let referencePitch = "referencePitch"
+    static let tuning = "tuning"
     static let librarySort = "librarySort"
 }
 

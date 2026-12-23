@@ -36,11 +36,7 @@ struct LibraryView: View {
             .searchable(text: $query.text, prompt: "Title, composer, instrument…")
             .navigationDestination(for: UUID.self) { id in
                 if let score = library.score(id) {
-                    ScoreReaderView(
-                        score: score,
-                        fileURL: library.fileURL(for: score),
-                        annotations: library.annotations
-                    )
+                    PerformanceView(entries: [.init(id: id, score: score)])
                 }
             }
             .toolbar { controls }
