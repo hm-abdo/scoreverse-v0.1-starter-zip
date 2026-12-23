@@ -805,3 +805,51 @@ final class PracticeTests: TemporaryFolderTestCase {
         XCTAssertEqual(try repository.practiceSessions(), [])
     }
 }
+
+final class ScanningTests: TemporaryFolderTestCase {
+    func testCornersCannotFoldOver() throws {
+        var corners = PageCorners.full
+        corners.move(0, to: .init(x: 0.2, y: -3))
+        XCTAssertEqual(corners.points[0], .init(x: 0.2, y: 0))
+        let before = corners
+        corners.move(0, to: .init(x: 0.9, y: 0.95))
+        XCTAssertEqual(corners, before)
+        XCTAssertNil(PageCorners(topLeft: .init(x: 1, y: 0), topRight: .init(x: 0, y: 0),
+                                 bottomRight: .init(x: 1, y: 1), bottomLeft: .init(x: 0, y: 1)))
+    }
+
+    /// Paper whose light falls from 235 to 90 from left to right, with staff lines and a thick black bar.
+    private func shadedPage(width: Int, height: Int) -> (pixels: [UInt8], isInk: [Bool]) {
+        var pixels: [UInt8] = [], isInk: [Bool] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let light = 235 - 145 * Double(x) / Double(width)
+                let ink = y % 40 < 2 || (100..<112).contains(y) && (150..<300).contains(x)
+                pixels.append(UInt8(ink ? light * 0.2 : light))
+                isInk.append(ink)
+            }
+        }
+        return (pixels, isInk)
+    }
+
+    func testRemovesShadowsAndKeepsInk() {
+        for blackAndWhite in [false, true] {
+            var (pixels, isInk) = shadedPage(width: 600, height: 800)
+            PaperCleaner.clean(&pixels, width: 600, height: 800, blackAndWhite: blackAndWhite)
+            let paper = zip(pixels, isInk).filter { !$0.1 }.map(\.0), ink = zip(pixels, isInk).filter(\.1).map(\.0)
+            XCTAssertGreaterThan(paper.min()!, 245)
+            XCTAssertLessThan(ink.max()!, 10)
+        }
+    }
+
+    func testUnusualSizes() {
+        for (width, height) in [(1, 1), (3, 500), (7, 9), (101, 8)] {
+            var pixels = [UInt8](repeating: 180, count: width * height)
+            PaperCleaner.clean(&pixels, width: width, height: height)
+            XCTAssertEqual(Set(pixels), [255], "\(width) by \(height)")
+        }
+        var black = [UInt8](repeating: 0, count: 100)
+        PaperCleaner.clean(&black, width: 10, height: 10)
+        XCTAssertEqual(Set(black), [0])
+    }
+}
