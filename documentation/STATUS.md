@@ -12,12 +12,14 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core tests passed. Metronome and tuner screens passed on both. Setlist: the → key turns pages; the Page Down key failed in the simulator, cause not known yet |
 | **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. PDF printing and song screens passed up to the chord editor, which has not been tested yet |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core tests passed. Screens: not compiled yet |
 
 ## Only a real device can confirm
 
 - Apple Pencil: feel, pressure, and drawing while a finger scrolls.
 - Bluetooth pedals. UI tests press the same keys on a simulated keyboard.
 - Metronome sound, and the tuner with a microphone. Their timing and accuracy are tested with generated audio.
+- The document camera, and how well real, creased or curved paper is cleaned.
 - Recording: sound quality, recording while the metronome runs, and an interruption by a phone call.
 - Large PDFs: speed and memory.
 
@@ -34,10 +36,12 @@ iPhone simulator; results are on the repository's Actions page.
 - Recording and playing stop when the app is in the background.
 - The A-B loop jumps back within about a twentieth of a second, not exactly on the sample.
 - Practice history counts the time a score is open, whether or not anyone plays.
+- A scan is lost if the app closes before it is saved, and pages cannot be added to a saved score.
+- The scanner makes a picture of the page. It does not read the notes.
 - Only one score can be open at a time.
 - Songs import from ChordPro and plain text only, not from PDF or Word.
 - An AI Studio tab appears when that feature works.
 
 ## Next
 
-V0.6 Scanner. The full roadmap is in [PLAN.md](PLAN.md).
+V0.7 Accounts and sync, which needs an online service. The full roadmap is in [PLAN.md](PLAN.md).

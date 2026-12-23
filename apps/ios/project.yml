@@ -22,12 +22,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.scoreverse.ios
         PRODUCT_NAME: SCOREVERSE
-        MARKETING_VERSION: "0.5.0"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "0.6.0"
+        CURRENT_PROJECT_VERSION: "6"
         INFOPLIST_KEY_CFBundleDisplayName: SCOREVERSE
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "SCOREVERSE uses the camera only while you scan sheet music. The photos stay on this device."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "SCOREVERSE listens to your instrument to show its pitch in the tuner, and records it when you tap Record. The sound stays on this device."
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

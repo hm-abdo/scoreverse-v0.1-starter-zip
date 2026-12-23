@@ -10,6 +10,7 @@ apps/ios/
 │   ├── Setlists/          Setlist list and editor
 │   ├── MusicTools/        Metronome and tuner
 │   ├── Practice/          Recorder, player, page turns, practice history
+│   ├── Scanner/           Photos of paper to a PDF score
 │   ├── LyricsChords/      Songs: sheet, editor, chord diagrams, printing
 │   ├── Annotation/        Ink: one canvas per page, autosave
 │   └── Settings/          Theme, finger drawing
@@ -64,6 +65,9 @@ Documents/
   are stored with that recording (`TimingMap`).
 - **`AudioSession` is the only place that sets up sound** for the metronome, player and recorder, so
   that starting one does not silence another. The tuner needs a special mode and sets its own.
+- **A scan keeps the photo and a list of choices** (corners, rotation, look) and applies them when the
+  page is shown or saved, so every choice can be undone. Photos are temporary and deleted afterwards.
+- **Shadow removal is our own code** (`PaperCleaner`), so it is tested without a simulator.
 - **The metronome counts audio samples,** not screen or timer events, so it does not drift.
 - **The tuner analyses sound in memory** and stores nothing.
 - **Search runs in memory** (`LibraryQuery`), which makes ignoring accents simple.

@@ -186,3 +186,60 @@ final class PlayerModelTests: XCTestCase {
         player.unload()
     }
 }
+
+/// Straightens and cleans a drawn photo of a page.
+@MainActor
+final class ScanProcessorTests: XCTestCase {
+    private var url: URL!
+
+    override func setUp() async throws {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try XCTUnwrap(DemoLibrary.photoOfPage().jpegData(compressionQuality: 0.9)).write(to: url)
+    }
+
+    override func tearDown() async throws {
+        try FileManager.default.removeItem(at: url)
+    }
+
+    func testFindsThePaper() throws {
+        let corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
+        for (found, expected) in zip(corners.points, DemoLibrary.photoCorners) {
+            XCTAssertEqual(found.x, expected.x, accuracy: 0.03)
+            XCTAssertEqual(found.y, expected.y, accuracy: 0.03)
+        }
+    }
+
+    func testMakesAnEvenlyLitUprightPage() throws {
+        let c = DemoLibrary.photoCorners.map { PageCorners.Point(x: $0.x, y: $0.y) }
+        var page = ScanPage(photo: url)
+        page.corners = try XCTUnwrap(PageCorners(topLeft: c[0], topRight: c[1], bottomRight: c[2], bottomLeft: c[3]))
+        let image = try ScanProcessor.render(page)
+        XCTAssertGreaterThan(image.height, image.width)
+        let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+        func brightness(_ x: Double, _ y: Double) -> UInt8 {
+            data[Int(y * Double(image.height)) * image.bytesPerRow + Int(x * Double(image.width))]
+        }
+        // Empty paper, in the light on the left and in the shadow on the right.
+        for x in [0.05, 0.5, 0.95] { XCTAssertGreaterThan(brightness(x, 0.05), 240, "Paper at \(x)") }
+        // The top staff line, searched for around its expected height.
+        for x in [0.12, 0.5, 0.88] {
+            let darkest = stride(from: 0.10, through: 0.18, by: 0.0005).map { brightness(x, $0) }.min()
+            XCTAssertLessThan(try XCTUnwrap(darkest), 60, "Staff line at \(x)")
+        }
+        page.turns = 1
+        let turned = try ScanProcessor.render(page)
+        XCTAssertEqual([turned.width, turned.height], [image.height, image.width])
+    }
+
+    func testWritesPDF() throws {
+        let target = url.appendingPathExtension("pdf")
+        defer { try? FileManager.default.removeItem(at: target) }
+        try ScanProcessor.writePDF([ScanPage(photo: url), ScanPage(photo: url)], to: target)
+        let document = try XCTUnwrap(PDFDocument(url: target))
+        XCTAssertEqual(document.pageCount, 2)
+        XCTAssertEqual(try XCTUnwrap(document.page(at: 0)).bounds(for: .mediaBox).height, 842, accuracy: 1)
+        let size = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: target.path)[.size] as? Int)
+        XCTAssertLessThan(size, 4_000_000, "Pages are stored compressed")
+        XCTAssertThrowsError(try ScanProcessor.writePDF([ScanPage(photo: target)], to: target.appendingPathExtension("x")))
+    }
+}

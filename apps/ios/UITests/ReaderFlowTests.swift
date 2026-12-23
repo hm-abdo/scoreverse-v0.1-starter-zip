@@ -230,6 +230,29 @@ final class ReaderFlowTests: XCTestCase {
         capture("24-history")
     }
 
+    func testScanBecomesScore() {
+        app.terminate()
+        app.launchArguments = ["-demoLibrary", "-resetDemoLibrary", "-demoScan"]
+        app.launch()
+        tap(app.buttons["Add score"])
+        tap(app.buttons["Scan paper"])
+        tap(app.buttons["Scanned page 1"])
+        XCTAssertTrue(app.buttons["Adjust corners"].waitForExistence(timeout: 10))
+        capture("25-scan-result")
+        tap(app.buttons["Adjust corners"])
+        XCTAssertTrue(app.buttons["Show result"].waitForExistence(timeout: 10))
+        capture("26-scan-corners")
+        tap(app.buttons["Done"])
+        let title = app.textFields["Title"]
+        tap(title)
+        title.typeText("Old waltz")
+        capture("27-scan-pages")
+        tap(app.buttons["Save"])
+        tap(button(containing: "Old waltz, 1 page"))
+        waitForPage("Old waltz, page 1 of 1")
+        capture("28-scan-as-score")
+    }
+
     /// Tabs are at the top on iPad and at the bottom on iPhone.
     private func openTab(_ name: String) {
         tap(app.buttons[name].firstMatch)

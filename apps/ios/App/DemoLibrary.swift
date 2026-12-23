@@ -76,6 +76,59 @@ enum DemoLibrary {
         try file.write(from: buffer)
     }
 
+    /// With `-demoScan`, the scanner starts with a photo, since the simulator has no camera.
+    static func scanPhotoIfRequested() -> Data? {
+        ProcessInfo.processInfo.arguments.contains("-demoScan") ? photoOfPage().jpegData(compressionQuality: 0.9) : nil
+    }
+
+    /// The corners of the paper in `photoOfPage`, from 0 to 1.
+    static let photoCorners = [(0.16, 0.10), (0.86, 0.15), (0.93, 0.91), (0.08, 0.88)].map { CGPoint(x: $0.0, y: $0.1) }
+
+    /// Sheet music lying at an angle on a dark table, with a shadow across it.
+    static func photoOfPage() -> UIImage {
+        let size = CGSize(width: 1500, height: 2000)
+        // A place on the paper, from 0 to 1, as a place in the photo.
+        func place(_ x: Double, _ y: Double) -> CGPoint {
+            func mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+            let c = photoCorners
+            return CGPoint(x: mix(mix(c[0].x, c[1].x, x), mix(c[3].x, c[2].x, x), y) * size.width,
+                           y: mix(mix(c[0].y, c[1].y, x), mix(c[3].y, c[2].y, x), y) * size.height)
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.25, green: 0.17, blue: 0.12, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let paper = UIBezierPath()
+            paper.move(to: place(0, 0))
+            for (x, y) in [(1.0, 0.0), (1, 1), (0, 1)] { paper.addLine(to: place(x, y)) }
+            paper.close()
+            UIColor(white: 0.93, alpha: 1).setFill()
+            paper.fill()
+            UIColor(white: 0.1, alpha: 1).set()
+            for staff in 0..<8 {
+                for line in 0..<5 {
+                    let y = 0.12 + Double(staff) * 0.105 + Double(line) * 0.009
+                    let path = UIBezierPath()
+                    path.move(to: place(0.1, y))
+                    path.addLine(to: place(0.9, y))
+                    path.lineWidth = 3
+                    path.stroke()
+                }
+                for note in 0..<10 {
+                    let center = place(0.16 + Double(note) * 0.075, 0.12 + Double(staff) * 0.105 + Double((note * 3 + staff) % 8) * 0.0045)
+                    UIBezierPath(ovalIn: CGRect(x: center.x - 11, y: center.y - 8, width: 22, height: 16)).fill()
+                }
+            }
+            // The shadow falls on the paper only, and gets darker towards the right.
+            paper.addClip()
+            for step in 0..<50 {
+                UIColor(white: 0, alpha: 0.5 * Double(step) / 50).setFill()
+                context.fill(CGRect(x: Double(step) * 30, y: 0, width: 30, height: 2000), blendMode: .normal)
+            }
+        }
+    }
+
     private static func writeScore(title: String, pages: Int, to url: URL) throws {
         let page = CGRect(x: 0, y: 0, width: 595, height: 842)
         try UIGraphicsPDFRenderer(bounds: page).writePDF(to: url) { context in

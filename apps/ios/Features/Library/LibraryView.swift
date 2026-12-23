@@ -7,6 +7,7 @@ struct LibraryView: View {
     @AppStorage(SettingsKey.librarySort) private var sort = LibraryQuery.Sort.dateAdded
     @State private var query = LibraryQuery()
     @State private var showingImporter = false
+    @State private var showingScanner = false
     @State private var scoreToDelete: ScoreDocument?
     @State private var scoreToEdit: ScoreDocument?
 
@@ -52,6 +53,7 @@ struct LibraryView: View {
                     library.notice = .init(title: "Import failed", message: error.localizedDescription)
                 }
             }
+            .fullScreenCover(isPresented: $showingScanner) { ScannerView() }
             .sheet(item: $scoreToEdit) { ScoreDetailsView(score: $0) }
             .alert("Delete this score?", isPresented: .isPresent($scoreToDelete), presenting: scoreToDelete) { score in
                 Button("Delete", role: .destructive) { library.delete(score) }
@@ -75,8 +77,11 @@ struct LibraryView: View {
             if library.isImporting {
                 ProgressView()
             } else {
-                Button { showingImporter = true } label: {
-                    Label("Import PDF", systemImage: "plus")
+                Menu {
+                    Button { showingImporter = true } label: { Label("Import PDF", systemImage: "square.and.arrow.down") }
+                    Button { showingScanner = true } label: { Label("Scan paper", systemImage: "doc.viewfinder") }
+                } label: {
+                    Label("Add score", systemImage: "plus")
                 }
             }
         }
@@ -114,6 +119,7 @@ struct LibraryView: View {
             Button("Import your first score") { showingImporter = true }
                 .buttonStyle(.borderedProminent)
                 .disabled(library.isImporting)
+            Button("Scan paper") { showingScanner = true }
         }
         .frame(minHeight: 320)
     }
