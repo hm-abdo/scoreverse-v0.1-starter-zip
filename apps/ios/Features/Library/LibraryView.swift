@@ -60,11 +60,6 @@ struct LibraryView: View {
                 Text("“\(score.title)” and its annotations will be removed from this device.")
             }
         }
-        .alert(library.notice?.title ?? "", isPresented: .isPresent($library.notice), presenting: library.notice) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { notice in
-            Text(notice.message)
-        }
     }
 
     @ToolbarContentBuilder

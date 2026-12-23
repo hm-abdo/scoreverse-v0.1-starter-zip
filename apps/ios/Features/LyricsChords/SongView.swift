@@ -1,0 +1,139 @@
+import ScoreverseCore
+import SwiftUI
+
+struct SongView: View {
+    let song: Song
+    @EnvironmentObject private var library: ScoreLibraryStore
+    @AppStorage(SettingsKey.songStyle) private var storedStyle: String?
+    @State private var isEditing = false
+    @State private var showingChords = false
+    @State private var showingStyle = false
+    @State private var shared: SharedFile?
+
+    private var style: SongStyle { SongStyle(encoded: storedStyle) }
+
+    private struct SharedFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if !song.artist.isEmpty { Text(song.artist).font(.title3).foregroundStyle(.secondary) }
+                keyBar
+                if song.shownLines.contains(where: { $0.kind != .blank }) {
+                    SongSheetView(lines: song.shownLines, style: style)
+                } else {
+                    ContentUnavailableView {
+                        Label("This song is empty", systemImage: "text.badge.plus")
+                    } description: {
+                        Text("Type or paste the words, then tap them to add chords.")
+                    } actions: {
+                        Button("Write song") { isEditing = true }.buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .navigationTitle(song.title)
+        .toolbar { controls }
+        .sheet(isPresented: $showingChords) { ChordListView(chords: song.shownChords) }
+        .sheet(item: $shared) { ActivityView(url: $0.url) }
+        .fullScreenCover(isPresented: $isEditing) { SongEditorView(song: song) }
+        // Keep the words lit while someone is playing from them.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private var keyBar: some View {
+        HStack(spacing: 12) {
+            Button { transpose(by: -1) } label: { Image(systemName: "minus").frame(width: 20, height: 20) }
+                .accessibilityLabel("Lower key")
+            VStack(spacing: 0) {
+                Text(song.shownKey.map { "Key \(Chord.display($0))" } ?? "Key").font(.headline)
+                Text(song.transpose == 0 ? "Original" : String(format: "%+d", song.transpose))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minWidth: 72)
+            .accessibilityElement(children: .combine)
+            Button { transpose(by: 1) } label: { Image(systemName: "plus").frame(width: 20, height: 20) }
+                .accessibilityLabel("Raise key")
+            if let capo = song.capo, capo > 0 { Text("Capo \(capo)").foregroundStyle(.secondary) }
+        }
+        .buttonStyle(.bordered)
+    }
+
+    @ToolbarContentBuilder
+    private var controls: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { showingChords = true } label: { Label("Chord diagrams", systemImage: "guitars") }
+            Button { showingStyle = true } label: { Label("Text style", systemImage: "textformat.size") }
+                .popover(isPresented: $showingStyle) {
+                    SongStyleView(style: Binding(get: { style }, set: { storedStyle = $0.encoded }))
+                }
+            Menu {
+                Button { share(as: "pdf") } label: { Label("Share or print PDF", systemImage: "doc.richtext") }
+                Button { share(as: "cho") } label: { Label("Share ChordPro file", systemImage: "doc.text") }
+                Button(action: addToLibrary) { Label("Add PDF to library", systemImage: "books.vertical") }
+            } label: { Label("Share", systemImage: "square.and.arrow.up") }
+            Button { isEditing = true } label: { Label("Edit song", systemImage: "square.and.pencil") }
+        }
+    }
+
+    /// Stays within one octave: twelve steps up is the original key again.
+    private func transpose(by step: Int) {
+        var song = song
+        song.transpose = (song.transpose + step) % 12
+        library.save(song)
+    }
+
+    private func write(as ending: String) throws -> URL {
+        let name = song.title.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "-")
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "\(name.prefix(60)).\(ending)")
+        try (ending == "pdf" ? SongPDF.render(song, style: style) : Data(song.exportedText.utf8)).write(to: url)
+        return url
+    }
+
+    private func share(as ending: String) {
+        do {
+            shared = SharedFile(url: try write(as: ending))
+        } catch {
+            library.notice = .init(title: "File not created", message: error.localizedDescription)
+        }
+    }
+
+    /// As a score, the sheet can be drawn on and used in setlists.
+    private func addToLibrary() {
+        do {
+            let url = try write(as: "pdf")
+            Task {
+                let before = library.scores.count
+                await library.importPDFs(from: [url])
+                if library.scores.count > before {
+                    library.notice = .init(
+                        title: "Added to library",
+                        message: "You can draw on “\(song.title)” and put it in setlists. Later changes to the song will not change this copy."
+                    )
+                }
+            }
+        } catch {
+            library.notice = .init(title: "File not created", message: error.localizedDescription)
+        }
+    }
+}
+
+/// Apple's share sheet, which also offers printing.
+private struct ActivityView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

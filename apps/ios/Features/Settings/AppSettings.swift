@@ -6,6 +6,8 @@ enum SettingsKey {
     static let pedalMapping = "pedalMapping"
     static let referencePitch = "referencePitch"
     static let tuning = "tuning"
+    static let songStyle = "songStyle"
+    static let chordInstrument = "chordInstrument"
     static let librarySort = "librarySort"
 }
 

@@ -9,6 +9,7 @@ apps/ios/
 │   ├── Reader/            PDF screen, page overview, playing a setlist, pedal input
 │   ├── Setlists/          Setlist list and editor
 │   ├── MusicTools/        Metronome and tuner
+│   ├── LyricsChords/      Songs: sheet, editor, chord diagrams, printing
 │   ├── Annotation/        Ink: one canvas per page, autosave
 │   └── Settings/          Theme, finger drawing
 ├── Core/                  Swift package "ScoreverseCore": data and file rules
@@ -28,7 +29,7 @@ Folders for later modules (`backend/`, `ai-engine/`, …) are created with their
 
 ```text
 Documents/
-├── score-library.sqlite                  Library index: scores, collections, bookmarks, setlists
+├── score-library.sqlite                  Library index: scores, collections, bookmarks, setlists, songs
 ├── score-library.json                    V0.1 list; read once, then kept as a backup
 ├── <score id>-<title>.pdf                Imported copy; never modified
 └── Annotations/<score id>/page-<n>.json  Ink for page n, starting at 1
@@ -48,6 +49,14 @@ Documents/
 - **Page turning has one entry point.** Buttons and pedals all become a `ReaderCommand`, so later
   inputs such as face gestures need no change to the reader. Pedals act as keyboards; their key
   mapping is a small setting, so it is not in the database.
+- **A song is its ChordPro text.** Title, key and chords are read from that text and nothing is
+  stored twice, so import and export lose nothing, including parts the app does not understand.
+- **Transposing changes the view, not the song.** Only the number of semitones is stored, so going
+  back always restores the original.
+- **Chord fingerings are calculated** from the tuning instead of taken from a table, so rare chords
+  and new instruments work. Tests check that familiar chords give their usual shape.
+- **Drawing on a song happens on a PDF copy in the library.** Words move when the font or key
+  changes, and free drawing cannot follow them.
 - **The metronome counts audio samples,** not screen or timer events, so it does not drift.
 - **The tuner analyses sound in memory** and stores nothing.
 - **Search runs in memory** (`LibraryQuery`), which makes ignoring accents simple.

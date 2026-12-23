@@ -131,8 +131,8 @@ score count matches, then keep the JSON as a backup. Ink files keep their presen
 | `scores` | id, title, composer, arranger, instrument, musical_key, difficulty, page_count, file_name, is_favorite, date_added, last_opened | V0.2 |
 | `collections`, `collection_scores` | name; score | V0.2 |
 | `bookmarks` | score, page, label | V0.2 |
-| `setlists`, `setlist_items` | name, notes; score, position (songs join in V0.4) | V0.3 |
-| `songs` | title, artist, key, capo, body (ChordPro text), style, linked score | V0.4 |
+| `setlists`, `setlist_items` | name, notes; score, position (songs join as PDF copies) | V0.3 |
+| `songs` | body (ChordPro text, which holds title, artist, key and capo), transpose | V0.4 |
 | `media` | score or song, kind (recording, audio, video), file_name, duration | V0.5 |
 | `media_notes` | media, time, text | V0.5 |
 | `timing_maps` | media, target score or song, points | V0.5 |
@@ -255,8 +255,8 @@ and a **device checklist** for what only hardware can show: Pencil, pedals, came
 - **A PDF cannot be transposed directly.** It must first be recognised and corrected.
 - **PencilKit ink cannot be edited on the web.** Apple's format is private, so the web shows a picture
   of it. Editing the same ink in both places would need our own drawing engine.
-- **Ink on lyrics needs an anchor.** Lyrics reflow when the font or key changes, so notes attach to a
-  line instead of a position on the page.
+- **Free drawing cannot follow lyrics that move.** Lyrics reflow when the font or key changes, so
+  drawing is done on a PDF copy of the song.
 - **Face tracking depends on the device.** ARKit reports whether it is supported; elsewhere the option
   is hidden. Camera images are processed on the device and never stored.
 - **The simulator cannot test** Pencil pressure, pedals, face tracking or the document camera.

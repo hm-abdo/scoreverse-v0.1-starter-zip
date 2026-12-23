@@ -10,6 +10,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.1** import, reader, per-page ink, settings | Yes | Core and simulator tests passed. README acceptance test on a real iPad: not done |
 | **V0.2** SQLite library, search, collections, details, thumbnails, bookmarks, full screen, iPhone layout | Yes | Core tests passed. UI tests passed on both, except the iPad search step, whose corrected test has not run yet |
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. Screens: not compiled yet |
 
 ## Only a real device can confirm
 
@@ -24,8 +25,11 @@ iPhone simulator; results are on the repository's Actions page.
 - The metronome and tuner stop when the app is in the background.
 - Tuner instruments are a fixed list; own tunings cannot be saved yet.
 - Setlists cannot be shared yet.
+- Drawing on a song needs its PDF copy; later changes to the song do not update that copy.
+- Lyrics do not follow the music yet; that needs the timing map planned for V0.5.
+- Songs import from ChordPro and plain text only, not from PDF or Word.
 - An AI Studio tab appears when that feature works.
 
 ## Next
 
-V0.4 Lyrics & Chords. The full roadmap is in [PLAN.md](PLAN.md).
+V0.5 Practice workspace. The full roadmap is in [PLAN.md](PLAN.md).

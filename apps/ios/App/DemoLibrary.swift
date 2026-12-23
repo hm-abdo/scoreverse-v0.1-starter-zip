@@ -23,6 +23,22 @@ enum DemoLibrary {
                     try repository.insert(score)
                     try FileManager.default.removeItem(at: source)
                 }
+                try repository.save(Song(body: """
+                {title: Amazing Grace}
+                {artist: John Newton}
+                {key: G}
+                {start_of_verse: Verse 1}
+                A[G]mazing [G7]grace, how [C]sweet the [G]sound
+                That saved a wretch like [D7]me
+                I [G]once was [G7]lost, but [C]now am [G]found
+                Was [Em]blind, but [D7]now I [G]see
+                {end_of_verse}
+
+                {start_of_verse: Verse 2}
+                'Twas [G]grace that [G7]taught my [C]heart to [G]fear
+                And grace my fears re[D7]lieved
+                {end_of_verse}
+                """))
             }
         } catch {
             fatalError("Demo library: \(error)")

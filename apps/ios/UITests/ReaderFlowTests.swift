@@ -154,6 +154,41 @@ final class ReaderFlowTests: XCTestCase {
         capture("14-pedal")
     }
 
+    func testSongChordsAndPrinting() {
+        openTab("Songs")
+        tap(button(containing: "Amazing Grace"))
+        XCTAssertTrue(app.descendants(matching: .any)["Key G, Original"].firstMatch.waitForExistence(timeout: 10))
+        capture("15-song")
+        tap(app.buttons["Raise key"])
+        tap(app.buttons["Raise key"])
+        XCTAssertTrue(app.descendants(matching: .any)["Key A, +2"].firstMatch.waitForExistence(timeout: 10))
+        capture("16-transposed")
+
+        tap(app.buttons["Chord diagrams"])
+        XCTAssertTrue(app.navigationBars["Chords"].waitForExistence(timeout: 10))
+        capture("17-diagrams")
+        tap(app.buttons["Done"])
+
+        tap(app.buttons["Edit song"])
+        tap(app.buttons["Chords"])
+        tap(app.buttons["wretch"])
+        tap(app.buttons["Root E"])
+        tap(app.buttons["m7"])
+        capture("18-chord-picker")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(app.buttons["wretch, Em7 chord"].waitForExistence(timeout: 10))
+        capture("19-chord-editor")
+        tap(app.buttons["Done"])
+
+        tap(app.buttons["Share"])
+        tap(app.buttons["Add PDF to library"])
+        tap(app.alerts.buttons["OK"])
+        openTab("Library")
+        tap(button(containing: "Amazing Grace, 1 page"))
+        waitForPage("Amazing Grace, page 1 of 1")
+        capture("20-song-as-score")
+    }
+
     /// Tabs are at the top on iPad and at the bottom on iPhone.
     private func openTab(_ name: String) {
         tap(app.buttons[name].firstMatch)

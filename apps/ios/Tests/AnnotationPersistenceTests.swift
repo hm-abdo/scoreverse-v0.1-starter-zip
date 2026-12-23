@@ -87,3 +87,32 @@ final class AnnotationPersistenceTests: XCTestCase {
         XCTAssertEqual(try store.load(scoreID: id, pageIndex: 0), saved)
     }
 }
+
+@MainActor
+final class SongPDFTests: XCTestCase {
+    private func text(_ song: Song, _ style: SongStyle) throws -> (pages: Int, text: String) {
+        let document = try XCTUnwrap(PDFDocument(data: SongPDF.render(song, style: style, usesLetterPaper: false)))
+        return (document.pageCount, (document.string ?? "").replacingOccurrences(of: "\u{00A0}", with: " "))
+    }
+
+    func testPrintsEveryLineOverSeveralPages() throws {
+        let lines = (1...120).map { "Line\($0) with [G]some [C]chords and enough words to be a normal line" }
+        let song = Song(body: "{title: Long song}\n{key: G}\n" + lines.joined(separator: "\n"), transpose: 2)
+        var style = SongStyle(encoded: nil)
+        for twoColumns in [false, true] {
+            style.hasTwoColumns = twoColumns
+            let result = try text(song, style)
+            XCTAssertGreaterThan(result.pages, 1)
+            XCTAssertTrue(result.text.contains("Long song"))
+            for number in 1...120 { XCTAssertTrue(result.text.contains("Line\(number)"), "Line \(number) is missing") }
+        }
+    }
+
+    func testStyleSurvivesSaving() {
+        var style = SongStyle(encoded: nil)
+        style.typeface = .serif
+        style.hasTwoColumns = true
+        XCTAssertEqual(SongStyle(encoded: style.encoded), style)
+        XCTAssertEqual(SongStyle(encoded: "nonsense"), SongStyle(encoded: nil))
+    }
+}

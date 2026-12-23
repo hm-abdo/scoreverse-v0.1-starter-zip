@@ -13,6 +13,7 @@ final class ScoreLibraryStore: ObservableObject {
     @Published private(set) var scores: [ScoreDocument] = []
     @Published private(set) var collections: [ScoreCollection] = []
     @Published private(set) var setlists: [Setlist] = []
+    @Published private(set) var songs: [Song] = []
     @Published private(set) var isImporting = false
     @Published var notice: Notice?
 
@@ -135,6 +136,43 @@ final class ScoreLibraryStore: ObservableObject {
         change("Setlist not deleted") { try $0.deleteSetlist(setlist.id) }
     }
 
+    // MARK: Songs
+
+    func song(_ id: UUID) -> Song? {
+        songs.first { $0.id == id }
+    }
+
+    func save(_ song: Song) {
+        change("Song not saved") { try $0.save(song) }
+    }
+
+    func deleteSong(_ song: Song) {
+        change("Song not deleted") { try $0.deleteSong(song.id) }
+    }
+
+    /// Imports ChordPro files, and text files with chords above the words.
+    func importSongs(from urls: [URL]) {
+        var failures: [String] = []
+        for url in urls {
+            let hasAccess = url.startAccessingSecurityScopedResource()
+            defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                // Older files are often in the Windows encoding rather than UTF-8.
+                guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) else {
+                    throw CocoaError(.fileReadInapplicableStringEncoding)
+                }
+                let title = url.deletingPathExtension().lastPathComponent
+                save(Song(body: SongText.imported(text, fallbackTitle: title)))
+            } catch {
+                failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        if !failures.isEmpty {
+            notice = Notice(title: "Some files were not imported", message: failures.joined(separator: "\n"))
+        }
+    }
+
     // MARK: Bookmarks
 
     func bookmarks(for scoreID: UUID) -> [Bookmark] {
@@ -171,6 +209,7 @@ final class ScoreLibraryStore: ObservableObject {
         guard let repository else { return }
         let (scores, collections) = (try repository.scores(), try repository.collections())
         setlists = try repository.setlists()
+        songs = try repository.songs()
         self.scores = scores
         self.collections = collections
     }
