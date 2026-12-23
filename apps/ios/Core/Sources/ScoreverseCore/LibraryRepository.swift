@@ -56,7 +56,7 @@ public final class LibraryRepository {
     // MARK: Upgrades
 
     /// Each entry upgrades by one version. Never edit a released entry; add another.
-    private static let schema = [
+    static let schema = [
         """
         CREATE TABLE scores (
             id TEXT PRIMARY KEY NOT NULL,
@@ -89,6 +89,21 @@ public final class LibraryRepository {
             label TEXT NOT NULL,
             UNIQUE (score_id, page_index)
         );
+        """,
+        """
+        CREATE TABLE setlists (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE setlist_items (
+            id TEXT PRIMARY KEY NOT NULL,
+            setlist_id TEXT NOT NULL REFERENCES setlists(id) ON DELETE CASCADE,
+            score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL
+        );
+        CREATE INDEX setlist_items_by_setlist ON setlist_items(setlist_id, position);
+        CREATE INDEX setlist_items_by_score ON setlist_items(score_id);
         """
     ]
 
@@ -192,7 +207,7 @@ public final class LibraryRepository {
             """, Self.values(score))
     }
 
-    /// Removes the score from the library, its collections and bookmarks. The file stays.
+    /// Removes the score from the library, its collections, setlists and bookmarks. The file stays.
     public func delete(scoreID: UUID) throws {
         try database.run("DELETE FROM scores WHERE id = ?", [.text(scoreID.uuidString)])
     }
@@ -246,6 +261,39 @@ public final class LibraryRepository {
                                  [.text(id.uuidString), .text(score.id.uuidString)])
             }
         }
+    }
+
+    // MARK: Setlists
+
+    public func setlists() throws -> [Setlist] {
+        var items: [UUID: [Setlist.Item]] = [:]
+        _ = try database.query("SELECT setlist_id, id, score_id FROM setlist_items ORDER BY position") { row in
+            items[try row.uuid(0), default: []].append(.init(id: try row.uuid(1), scoreID: try row.uuid(2)))
+        }
+        return try database.query("SELECT id, name, notes FROM setlists ORDER BY name COLLATE NOCASE, id") { row in
+            let id = try row.uuid(0)
+            return Setlist(id: id, name: row.text(1), notes: row.text(2), items: items[id] ?? [])
+        }
+    }
+
+    /// Creates the setlist, or replaces the stored one with the same id.
+    public func save(_ setlist: Setlist) throws {
+        try database.transaction {
+            try database.run("""
+                INSERT INTO setlists (id, name, notes) VALUES (?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, notes = excluded.notes
+                """, [.text(setlist.id.uuidString), .text(setlist.name), .text(setlist.notes)])
+            try database.run("DELETE FROM setlist_items WHERE setlist_id = ?", [.text(setlist.id.uuidString)])
+            for (position, item) in setlist.items.enumerated() {
+                try database.run("INSERT INTO setlist_items (id, setlist_id, score_id, position) VALUES (?, ?, ?, ?)",
+                                 [.text(item.id.uuidString), .text(setlist.id.uuidString),
+                                  .text(item.scoreID.uuidString), .int(position)])
+            }
+        }
+    }
+
+    public func deleteSetlist(_ id: UUID) throws {
+        try database.run("DELETE FROM setlists WHERE id = ?", [.text(id.uuidString)])
     }
 
     // MARK: Bookmarks

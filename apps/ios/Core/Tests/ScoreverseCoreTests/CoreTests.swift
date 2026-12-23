@@ -156,6 +156,43 @@ final class LibraryRepositoryTests: TemporaryFolderTestCase {
         XCTAssertEqual(try repository.scores().map(\.id), [a.id], "Deleting a collection keeps its scores")
     }
 
+    func testV02DatabaseGainsSetlistsAndKeepsItsData() throws {
+        let score = try importer.importFile(at: makeSource())
+        let old = try SQLiteConnection(path: database.path)
+        try old.execute(LibraryRepository.schema[0])
+        try old.run("INSERT INTO scores (id, title, file_name, date_added) VALUES (?, 'Etude', ?, 5)",
+                    [.text(score.id.uuidString), .text(score.fileName)])
+        try old.execute("PRAGMA user_version = 1")
+
+        let repository = try open()
+        XCTAssertEqual(try repository.scores().map(\.title), ["Etude"])
+        XCTAssertEqual(try repository.setlists(), [])
+    }
+
+    func testSetlists() throws {
+        let a = try importer.importFile(at: makeSource()), b = try importer.importFile(at: makeSource())
+        let repository = try open()
+        try repository.insert(a)
+        try repository.insert(b)
+        var concert = Setlist(name: "Concert", notes: "Bow twice",
+                              items: [a, b, a].map { Setlist.Item(scoreID: $0.id) })
+        try repository.save(concert)
+        XCTAssertEqual(try open().setlists(), [concert])
+
+        concert.items.reverse()
+        concert.items.removeFirst()
+        concert.name = "Encore"
+        try repository.save(concert)
+        XCTAssertEqual(try open().setlists(), [concert])
+
+        let copy = concert.copy(named: "Encore 2")
+        try repository.save(copy)
+        try repository.delete(scoreID: a.id)
+        XCTAssertEqual(try repository.setlists().map { $0.items.map(\.scoreID) }, [[b.id], [b.id]])
+        try repository.deleteSetlist(concert.id)
+        XCTAssertEqual(try repository.setlists().map(\.name), ["Encore 2"])
+    }
+
     func testFailedDetailsUpdateChangesNothing() throws {
         var score = try importer.importFile(at: makeSource())
         let repository = try open()
@@ -328,5 +365,153 @@ final class AnnotationStoreTests: TemporaryFolderTestCase {
         XCTAssertEqual(ink(1).scale(toWidth: 1200, height: 400).x, 2)
         XCTAssertEqual(ink(1).scale(toWidth: 1200, height: 400).y, 0.5)
         XCTAssertEqual(ink(1).scale(toWidth: 0, height: 400).x, 1)
+    }
+}
+
+final class PedalMappingTests: TemporaryFolderTestCase {
+    func testChangesSurviveSaving() {
+        var mapping = PedalMapping.standard
+        mapping[.pageDown] = .nextScore
+        mapping[.space] = nil
+        XCTAssertEqual(PedalMapping(encoded: mapping.encoded), mapping)
+        for key in PedalKey.allCases { mapping[key] = nil }
+        XCTAssertEqual(PedalMapping(encoded: mapping.encoded), mapping, "All keys off is a valid choice")
+    }
+
+    func testUnreadableSettingFallsBackToStandard() {
+        XCTAssertEqual(PedalMapping(encoded: nil), .standard)
+        XCTAssertEqual(PedalMapping(encoded: "nonsense"), .standard)
+    }
+}
+
+final class MetronomeTests: TemporaryFolderTestCase {
+    private let rate = 8000.0
+
+    /// Sample positions where a click starts, and how loud each one is.
+    private func clicks(_ renderer: inout MetronomeRenderer, seconds: Double) -> [(at: Int, level: Float)] {
+        var found: [(at: Int, level: Float)] = []
+        var buffer = [Float](repeating: 0, count: 512)
+        var previous: Float = 0
+        for start in stride(from: 0, to: Int(seconds * rate), by: buffer.count) {
+            buffer.withUnsafeMutableBufferPointer { renderer.render(into: $0) }
+            for (offset, sample) in buffer.enumerated() {
+                if previous == 0, sample != 0 { found.append((start + offset, sample)) }
+                previous = sample
+            }
+        }
+        return found
+    }
+
+    func testBeatsStayWithinOneMillisecondForTenMinutes() {
+        for tempo in [40.0, 120, 240, 133.7] {
+            var settings = MetronomeSettings()
+            settings.tempo = tempo
+            var renderer = MetronomeRenderer(sampleRate: rate, settings: settings)
+            let found = clicks(&renderer, seconds: 600)
+            XCTAssertEqual(Double(found.count), 10 * tempo, accuracy: 1.5)
+            let worst = found.enumerated().map { abs(Double($1.at) / rate - Double($0) * 60 / tempo) }.max() ?? 1
+            XCTAssertLessThan(worst, 0.001, "at \(tempo) BPM")
+        }
+    }
+
+    func testAccentsAndSubdivisions() {
+        var settings = MetronomeSettings()
+        settings.signature = TimeSignature(beats: 3, unit: 4)
+        settings.subdivision = 2
+        settings.cycleAccent(ofBeat: 1) // normal to silent
+        var renderer = MetronomeRenderer(sampleRate: rate, settings: settings)
+        let levels = clicks(&renderer, seconds: 2).prefix(4).map(\.level)
+        XCTAssertEqual(levels, [0.9, 0.25, 0.6, 0.25], "Beat 2 is silent, with its subdivision")
+        XCTAssertEqual(TimeSignature(beats: 6, unit: 8).defaultAccents.filter { $0 == .strong }.count, 2)
+        XCTAssertEqual(TimeSignature(beats: 3, unit: 8).defaultAccents.filter { $0 == .strong }.count, 1)
+    }
+
+    func testTempoChangeWhilePlayingKeepsThePlaceInTheBeat() {
+        var settings = MetronomeSettings()
+        settings.tempo = 60
+        var renderer = MetronomeRenderer(sampleRate: rate, settings: settings)
+        XCTAssertEqual(clicks(&renderer, seconds: 0.5).count, 1) // renders 4096 samples: 0.512 s
+        settings.tempo = 120
+        renderer.update(settings)
+        let found = clicks(&renderer, seconds: 1)
+        XCTAssertEqual(found.first.map { Double($0.at) } ?? 0, 0.488 / 2 * rate, accuracy: 2)
+    }
+
+    func testChangingSubdivisionContinuesOnTheNextBeat() {
+        var settings = MetronomeSettings()
+        settings.tempo = 60
+        settings.subdivision = 4
+        var renderer = MetronomeRenderer(sampleRate: rate, settings: settings)
+        // 3584 samples, 0.448 s: between two clicks, so none is still sounding.
+        _ = clicks(&renderer, seconds: 0.4)
+        settings.subdivision = 1
+        renderer.update(settings)
+        let found = clicks(&renderer, seconds: 1)
+        XCTAssertEqual(found.first.map { Double($0.at) } ?? 0, 0.552 * rate, accuracy: 2)
+        XCTAssertEqual(found.first?.level, 0.6, "Beat 2, so not accented")
+    }
+
+    func testTapTempo() {
+        var taps = TapTempo()
+        XCTAssertNil(taps.tap(at: 10))
+        XCTAssertEqual(taps.tap(at: 10.5) ?? 0, 120, accuracy: 0.01)
+        XCTAssertEqual(taps.tap(at: 11.02) ?? 0, 117.6, accuracy: 0.1)
+        XCTAssertNil(taps.tap(at: 20), "A long pause starts again")
+    }
+
+    func testTempoLimits() {
+        var settings = MetronomeSettings()
+        settings.tempo = 5000
+        XCTAssertEqual(settings.tempo, 300)
+    }
+}
+
+final class TunerTests: TemporaryFolderTestCase {
+    private let detector = PitchDetector(sampleRate: 48000)
+
+    /// An instrument-like tone: a fundamental with weaker overtones.
+    private func tone(_ frequency: Double, overtones: [Double] = [1, 0.6, 0.4, 0.2], level: Double = 0.2) -> [Float] {
+        (0..<PitchDetector.windowSize).map { index in
+            let phase = 2 * Double.pi * frequency * Double(index) / 48000
+            return Float(level * overtones.enumerated().reduce(0) { $0 + $1.element * sin(phase * Double($1.offset + 1) + 0.7) })
+        }
+    }
+
+    func testWithinTwoCentsAcrossTheRange() {
+        for midi in stride(from: 33, through: 93, by: 5) { // 55 Hz to 1760 Hz
+            let frequency = 440 * pow(2, (Double(midi) - 69 + 0.13) / 12)
+            for overtones in [[1], [1, 0.6, 0.4, 0.2], [0.3, 1, 0.5]] {
+                guard let found = detector.frequency(in: tone(frequency, overtones: overtones)) else {
+                    XCTFail("\(frequency) Hz not detected with \(overtones)")
+                    continue
+                }
+                XCTAssertLessThan(abs(1200 * log2(found / frequency)), 2, "\(frequency) Hz read as \(found)")
+            }
+        }
+    }
+
+    func testSilenceAndNoiseGiveNoReading() {
+        XCTAssertNil(detector.frequency(in: [Float](repeating: 0, count: PitchDetector.windowSize)))
+        XCTAssertNil(detector.frequency(in: tone(440, level: 0.0003)))
+        var seed: UInt64 = 1
+        for _ in 0..<20 {
+            let noise = (0..<PitchDetector.windowSize).map { _ -> Float in
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return Float(seed >> 40) / Float(1 << 24) - 0.5
+            }
+            XCTAssertNil(detector.frequency(in: noise))
+        }
+    }
+
+    func testNoteNames() {
+        let a = NoteReading(frequency: 440)
+        XCTAssertEqual(a.name + String(a.octave), "A4")
+        XCTAssertEqual(a.cents, 0, accuracy: 0.001)
+        XCTAssertEqual(NoteReading(frequency: 442, referencePitch: 442).cents, 0, accuracy: 0.001)
+        let flat = NoteReading(frequency: 260)
+        XCTAssertEqual(flat.name + String(flat.octave), "C4")
+        XCTAssertEqual(flat.cents, -10.8, accuracy: 0.1)
+        let string = NoteReading(frequency: 100, targets: [40, 45, 50])
+        XCTAssertEqual(string.midi, 45, "Nearest string, even when more than a semitone away")
     }
 }
