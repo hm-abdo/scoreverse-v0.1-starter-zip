@@ -41,6 +41,11 @@ enum DemoLibrary {
                 And grace my fears re[D7]lieved
                 {end_of_verse}
                 """))
+                // Longer than any screen, and short in time, to test scrolling.
+                let verses = (1...20).map { "{start_of_verse: Verse \($0)}\n[C]Walking down the [G]road\n[F]Mile after [C]mile\n{end_of_verse}\n" }
+                try repository.save(Song(
+                    body: "{title: Long Road}\n{duration: 0:20}\n" + verses.joined(separator: "\n") + "\nHome at last"
+                ))
             }
         } catch {
             fatalError("Demo library: \(error)")

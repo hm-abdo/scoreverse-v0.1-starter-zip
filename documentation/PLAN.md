@@ -196,9 +196,10 @@ Each version ends with working software. The next does not start until its tests
 | **V0.2 Library and reader** | SQLite index and migration; metadata, search, favourites, collections; thumbnails, bookmarks, full screen; iPhone layout | – |
 | **V0.3 Stage tools** | Setlists; page-turn commands and pedals; metronome; tuner | Microphone |
 | **V0.4 Lyrics & Chords** | Song editor, chords above syllables, transposition, diagrams, ChordPro import/export, printable PDF | – |
-| **V0.5 Practice workspace** | Recorder, player, speed, A-B loop; timing map; score with audio or video side by side; practice history; automatic page turning. *Moved to later: several scores in tabs, songs that scroll with the music* | Microphone |
+| **V0.5 Practice workspace** | Recorder, player, speed, A-B loop; timing map; score with audio or video side by side; practice history; automatic page turning. *Moved to V0.7.1: several scores in tabs, songs that scroll* | Microphone |
 | **V0.6 Scanner** | Camera capture, edge and perspective correction, clean-up, save as PDF. *No note recognition yet* | Camera |
-| **V0.7 Accounts and sync** | Backend, Sign in with Apple, sync, conflicts, versions, backup | Account (optional) |
+| **V0.7 Backup** | Backup and restore in one file. V0.7.1: scores in tabs, songs that scroll | – |
+| **Later: accounts and sync** | Backend, Sign in with Apple, sync, conflicts, versions | Account (optional) |
 | **V0.8 Web** | Library, viewer, search, setlists, read-only ink | Account |
 | **V0.9 Recognition** | Recognition, correction editor, MusicXML and MIDI export, notation transposition | – |
 | **V0.10 Hands-free** | Face and head gestures, calibration, emergency pause | Camera |

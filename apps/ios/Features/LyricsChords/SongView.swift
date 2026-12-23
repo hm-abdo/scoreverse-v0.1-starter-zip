@@ -5,6 +5,7 @@ struct SongView: View {
     let song: Song
     @EnvironmentObject private var library: ScoreLibraryStore
     @AppStorage(SettingsKey.songStyle) private var storedStyle: String?
+    @StateObject private var scroller = SongScroller()
     @State private var isEditing = false
     @State private var showingChords = false
     @State private var showingStyle = false
@@ -14,6 +15,11 @@ struct SongView: View {
         let capo = song.capo.flatMap { $0 > 0 ? "Capo \($0)" : nil }
         return [song.artist, capo ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
+
+    /// Three minutes until the player says otherwise.
+    private var duration: TimeInterval { song.duration ?? 180 }
+
+    private var hasWords: Bool { song.shownLines.contains { $0.kind != .blank } }
 
     private var style: SongStyle { SongStyle(encoded: storedStyle) }
 
@@ -27,7 +33,7 @@ struct SongView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !subtitle.isEmpty { Text(subtitle).font(.title3).foregroundStyle(.secondary) }
                 keyBar
-                if song.shownLines.contains(where: { $0.kind != .blank }) {
+                if hasWords {
                     SongSheetView(lines: song.shownLines, style: style)
                 } else {
                     ContentUnavailableView {
@@ -41,15 +47,33 @@ struct SongView: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ScrollViewFinder(scroller: scroller))
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasWords {
+                SongScrollBar(
+                    scroller: scroller,
+                    duration: Binding(get: { duration }, set: setDuration),
+                    onToggle: toggleScrolling
+                )
+            }
         }
         .navigationTitle(song.title)
+        // A large title would change height, and with it the speed, while scrolling.
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { controls }
         .sheet(isPresented: $showingChords) { ChordListView(chords: song.shownChords) }
         .sheet(item: $shared) { ActivityView(url: $0.url) }
         .fullScreenCover(isPresented: $isEditing) { SongEditorView(song: song) }
         // Keep the words lit while someone is playing from them.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            scroller.stop()
+        }
+        .onChange(of: isEditing || showingChords || shared != nil) { _, isCovered in
+            if isCovered { scroller.stop() }
+        }
     }
 
     /// Kept out of the toolbar, where the system would hide some of the buttons in a menu.
@@ -89,6 +113,21 @@ struct SongView: View {
             } label: { Label("Share", systemImage: "square.and.arrow.up") }
             Button { isEditing = true } label: { Label("Edit song", systemImage: "square.and.pencil") }
         }
+    }
+
+    private func toggleScrolling() {
+        if scroller.isRunning { return scroller.stop() }
+        scroller.duration = duration
+        if !scroller.start() {
+            library.notice = .init(title: "Nothing to scroll", message: "The whole song is already on the screen.")
+        }
+    }
+
+    private func setDuration(_ seconds: TimeInterval) {
+        var song = song
+        song.duration = seconds
+        library.save(song)
+        scroller.duration = seconds
     }
 
     /// Stays within one octave: twelve steps up is the original key again.

@@ -14,10 +14,11 @@ final class ReaderModel: ObservableObject {
     private weak var pdfView: PDFView?
     private var pageChanges: AnyCancellable?
 
-    init(score: ScoreDocument, fileURL: URL, annotations store: AnnotationStore, startsAtEnd: Bool = false) {
+    init(score: ScoreDocument, fileURL: URL, annotations store: AnnotationStore, startPage: Int = 0) {
         document = PDFDocument(url: fileURL)
         pageCount = document?.pageCount ?? 0
-        if startsAtEnd { pageIndex = max(0, pageCount - 1) }
+        // A page past the end means the last one.
+        pageIndex = max(0, min(startPage, pageCount - 1))
         annotations = AnnotationController(scoreID: score.id, store: store) { [weak self] message in
             // Errors can arise while SwiftUI or PDFKit is mid-update; report after it.
             Task { @MainActor in self?.errorMessage = message }

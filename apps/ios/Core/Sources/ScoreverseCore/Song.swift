@@ -23,6 +23,12 @@ public struct Song: Identifiable, Hashable, Sendable {
     public var artist: String { SongText.value(of: "artist", in: body) ?? SongText.value(of: "subtitle", in: body) ?? "" }
     public var capo: Int? { SongText.value(of: "capo", in: body).flatMap(Int.init) }
 
+    /// How long the song lasts, in seconds, if it says so.
+    public var duration: TimeInterval? {
+        get { SongText.value(of: "duration", in: body).flatMap(SongText.seconds) }
+        set { body = SongText.setting("duration", to: newValue.map(SongText.durationText) ?? "", in: body) }
+    }
+
     /// The key as written, or else the first chord, which is usually the tonic.
     var writtenKey: String? {
         if let key = SongText.value(of: "key", in: body), !key.isEmpty { return key }
@@ -206,6 +212,24 @@ public enum SongText {
         let name = inside[..<split].lowercased()
         let value = inside[split...].drop { $0 == ":" || $0 == " " }.trimmingCharacters(in: .whitespaces)
         return (longNames[name] ?? name, value)
+    }
+
+    /// Reads "3:45", "1:02:03" or plain seconds.
+    static func seconds(_ text: String) -> TimeInterval? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false).map { Int($0) }
+        guard (1...3).contains(parts.count) else { return nil }
+        var total = 0
+        for part in parts {
+            // The limit also keeps absurd numbers from overflowing.
+            guard let part, (0...86_400).contains(part) else { return nil }
+            total = total * 60 + part
+        }
+        return total > 0 ? TimeInterval(total) : nil
+    }
+
+    public static func durationText(_ seconds: TimeInterval) -> String {
+        let seconds = Int(seconds.rounded())
+        return "\(seconds / 60):" + String(format: "%02d", seconds % 60)
     }
 
     public static func value(of name: String, in body: String) -> String? {

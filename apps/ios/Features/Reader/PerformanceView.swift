@@ -1,7 +1,7 @@
 import ScoreverseCore
 import SwiftUI
 
-/// Plays one score, or the scores of a setlist one after another.
+/// Plays the scores of a setlist one after another.
 struct PerformanceView: View {
     struct Entry: Identifiable {
         let id: UUID
@@ -25,13 +25,14 @@ struct PerformanceView: View {
                     annotations: library.annotations,
                     isFullScreen: $isFullScreen,
                     showsPlayer: $showsPlayer,
-                    startsAtEnd: startsAtEnd,
+                    startPage: startsAtEnd ? .max : 0,
                     previousTitle: title(at: index - 1),
-                    nextTitle: title(at: index + 1)
-                ) { offset, startsAtEnd in
-                    self.startsAtEnd = startsAtEnd
-                    index += offset
-                }
+                    nextTitle: title(at: index + 1),
+                    onChangeScore: { offset, startsAtEnd in
+                        self.startsAtEnd = startsAtEnd
+                        index += offset
+                    }
+                )
                 // A new identity gives each score its own fresh reader.
                 .id(entry.id)
             } else {
@@ -39,11 +40,17 @@ struct PerformanceView: View {
             }
         }
         // In full screen or while playing along, the music stays lit, however long the piece is.
-        .onChange(of: isFullScreen || showsPlayer) { _, staysLit in UIApplication.shared.isIdleTimerDisabled = staysLit }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .keepsScreenLit(isFullScreen || showsPlayer)
     }
 
     private func title(at index: Int) -> String? {
         entries.indices.contains(index) ? entries[index].score.title : nil
+    }
+}
+
+extension View {
+    func keepsScreenLit(_ staysLit: Bool) -> some View {
+        onChange(of: staysLit) { _, staysLit in UIApplication.shared.isIdleTimerDisabled = staysLit }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }

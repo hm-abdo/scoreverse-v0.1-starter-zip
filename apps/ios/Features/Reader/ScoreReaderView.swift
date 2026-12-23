@@ -10,6 +10,11 @@ struct ScoreReaderView: View {
     let nextTitle: String?
     /// Moves to another score: +1 for the next one, -1 for the previous.
     let onChangeScore: (_ offset: Int, _ startsAtEnd: Bool) -> Void
+    /// True while something outside the reader covers it.
+    let isCovered: Bool
+    let onPageChange: (Int) -> Void
+    /// Opens another score in a tab. Nil where tabs make no sense, as in a setlist.
+    let onOpenAnother: (() -> Void)?
     @EnvironmentObject private var library: ScoreLibraryStore
     @EnvironmentObject private var metronome: MetronomeEngine
     @StateObject private var model: ReaderModel
@@ -31,25 +36,31 @@ struct ScoreReaderView: View {
 
     init(
         score: ScoreDocument, fileURL: URL, annotations: AnnotationStore,
-        isFullScreen: Binding<Bool>, showsPlayer: Binding<Bool>, startsAtEnd: Bool,
-        previousTitle: String?, nextTitle: String?,
-        onChangeScore: @escaping (_ offset: Int, _ startsAtEnd: Bool) -> Void
+        isFullScreen: Binding<Bool>, showsPlayer: Binding<Bool>, startPage: Int,
+        previousTitle: String? = nil, nextTitle: String? = nil,
+        isCovered: Bool = false,
+        onPageChange: @escaping (Int) -> Void = { _ in },
+        onOpenAnother: (() -> Void)? = nil,
+        onChangeScore: @escaping (_ offset: Int, _ startsAtEnd: Bool) -> Void = { _, _ in }
     ) {
         self.score = score
         _isFullScreen = isFullScreen
         _showsPlayer = showsPlayer
         self.previousTitle = previousTitle
         self.nextTitle = nextTitle
+        self.isCovered = isCovered
+        self.onPageChange = onPageChange
+        self.onOpenAnother = onOpenAnother
         self.onChangeScore = onChangeScore
         thumbnailer = PageThumbnailer(url: fileURL)
         _model = StateObject(wrappedValue: ReaderModel(
-            score: score, fileURL: fileURL, annotations: annotations, startsAtEnd: startsAtEnd
+            score: score, fileURL: fileURL, annotations: annotations, startPage: startPage
         ))
     }
 
     /// False while a sheet or dialog is open, so pedals and typing go there instead.
     private var acceptsKeys: Bool {
-        !showingPages && !showingDetails && !confirmingClear && !namingBookmark && model.errorMessage == nil
+        !isCovered && !showingPages && !showingDetails && !confirmingClear && !namingBookmark && model.errorMessage == nil
     }
 
     /// Every way of turning pages ends up here.
@@ -103,7 +114,10 @@ struct ScoreReaderView: View {
                     player.pause()
                 }
             }
-            .onChange(of: model.pageIndex) { _, page in player.pageChanged(to: page) }
+            .onChange(of: model.pageIndex) { _, page in
+                player.pageChanged(to: page)
+                onPageChange(page)
+            }
             .sheet(isPresented: $showingPages) {
                 PageOverviewView(
                     pageCount: model.pageCount,
@@ -247,6 +261,9 @@ struct ScoreReaderView: View {
                     Button { perform(.previousScore) } label: {
                         Label("Previous: \(previousTitle)", systemImage: "backward.end")
                     }
+                }
+                if let onOpenAnother {
+                    Button(action: onOpenAnother) { Label("Open another score", systemImage: "plus.square.on.square") }
                 }
                 Button { togglePlayer() } label: {
                     Label(showsPlayer ? "Hide player" : "Record and play along", systemImage: "waveform")

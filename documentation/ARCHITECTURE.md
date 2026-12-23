@@ -6,12 +6,12 @@ apps/ios/
 ├── App/                   Entry point and main navigation
 ├── Features/
 │   ├── Library/           Library screen, details, collections, thumbnails, PDF checking
-│   ├── Reader/            PDF screen, page overview, playing a setlist, pedal input
+│   ├── Reader/            PDF screen, page overview, tabs, playing a setlist, pedal input
 │   ├── Setlists/          Setlist list and editor
 │   ├── MusicTools/        Metronome and tuner
 │   ├── Practice/          Recorder, player, page turns, practice history
 │   ├── Scanner/           Photos of paper to a PDF score
-│   ├── LyricsChords/      Songs: sheet, editor, chord diagrams, printing
+│   ├── LyricsChords/      Songs: sheet, scrolling, editor, chord diagrams, printing
 │   ├── Annotation/        Ink: one canvas per page, autosave
 │   └── Settings/          Theme, finger drawing
 ├── Core/                  Swift package "ScoreverseCore": data and file rules

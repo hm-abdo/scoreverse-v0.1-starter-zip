@@ -197,6 +197,56 @@ final class ReaderFlowTests: XCTestCase {
         capture("20-song-as-score")
     }
 
+    func testSongScrollsByItself() {
+        openTab("Songs")
+        tap(button(containing: "Long Road"))
+        let lastLine = app.descendants(matching: .any)["Home at last"].firstMatch
+        XCTAssertTrue(app.buttons["Start scrolling"].waitForExistence(timeout: 20))
+        XCTAssertFalse(lastLine.exists && lastLine.isHittable, "The song must be longer than the screen")
+        capture("31-song-before-scrolling")
+        tap(app.buttons["Start scrolling"])
+        XCTAssertTrue(app.buttons["Stop scrolling"].waitForExistence(timeout: 20))
+        // Nobody touches the screen: the last line arrives, and then the scrolling stops.
+        let arrived = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: lastLine)
+        XCTAssertEqual(XCTWaiter.wait(for: [arrived], timeout: 90), .completed, "The last line did not arrive")
+        XCTAssertTrue(app.buttons["Start scrolling"].waitForExistence(timeout: 60), "The scrolling did not stop")
+        capture("32-song-after-scrolling")
+    }
+
+    func testScoresInTabs() {
+        tap(button(containing: "Prelude in C"))
+        waitForPage("Prelude in C, page 1 of 3")
+        tap(app.buttons["Next page"])
+        waitForPage("Prelude in C, page 2 of 3")
+        tap(app.buttons["More"])
+        tap(app.buttons["Open another score"])
+        XCTAssertTrue(app.navigationBars["Open score"].waitForExistence(timeout: 20))
+        capture("33-choose-score")
+        tap(app.navigationBars["Open score"].buttons["Cancel"])
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Open score"])
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 20), .completed)
+        tap(app.buttons["More"])
+        tap(app.buttons["Open another score"])
+        XCTAssertTrue(app.navigationBars["Open score"].waitForExistence(timeout: 20))
+        tap(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Après un rêve")).firstMatch)
+        waitForPage("Après un rêve, page 1 of 12")
+        capture("34-tabs")
+
+        // Each tab keeps its own page.
+        tap(app.buttons["Tab Prelude in C"])
+        waitForPage("Prelude in C, page 2 of 3")
+
+        // The tabs are still there after the app was closed.
+        app.terminate()
+        app.launchArguments = ["-demoLibrary"]
+        app.launch()
+        tap(button(containing: "Prelude in C"))
+        waitForPage("Prelude in C, page 2 of 3")
+        tap(app.buttons["Close Prelude in C"])
+        waitForPage("Après un rêve, page 1 of 12")
+        XCTAssertFalse(app.buttons["Tab Après un rêve"].exists, "One score needs no tabs")
+    }
+
     func testPlayingAlongTurnsPages() {
         tap(button(containing: "Prelude in C"))
         waitForPage("page 1 of 3")

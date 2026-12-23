@@ -644,7 +644,95 @@ final class ChordTests: TemporaryFolderTestCase {
     }
 }
 
+final class ScoreTabsTests: TemporaryFolderTestCase {
+    private let (a, b, c) = (UUID(), UUID(), UUID())
+
+    func testASingleScoreIsReplacedButTabsAreKept() {
+        var tabs = ScoreTabs()
+        tabs.open(a)
+        tabs.setPage(4, for: a)
+        tabs.open(b)
+        XCTAssertEqual(tabs.tabs.map(\.id), [b])
+        tabs.add(a)
+        XCTAssertEqual(tabs.selected?.pageIndex, 0, "A closed score starts again at the first page")
+        tabs.open(c)
+        XCTAssertEqual(tabs.tabs.map(\.id), [b, a, c])
+        tabs.setPage(2, for: b)
+        tabs.open(b)
+        XCTAssertEqual(tabs.tabs.count, 3)
+        XCTAssertEqual(tabs.selected?.pageIndex, 2, "An open score continues where it was")
+    }
+
+    func testReopeningASingleScoreStartsAtTheFirstPage() {
+        var tabs = ScoreTabs()
+        tabs.open(a)
+        tabs.setPage(4, for: a)
+        tabs.open(a)
+        XCTAssertEqual(tabs.selected?.pageIndex, 0)
+    }
+
+    func testClosingShowsTheNeighbour() {
+        var tabs = ScoreTabs()
+        [a, b, c].forEach { tabs.add($0) }
+        tabs.close(c)
+        XCTAssertEqual(tabs.selectedID, b)
+        tabs.close(a)
+        XCTAssertEqual(tabs.selectedID, b)
+        tabs.close(b)
+        XCTAssertEqual(tabs.tabs.map(\.id), [b], "The last score stays open")
+    }
+
+    func testSavingAndDeletedScores() {
+        var tabs = ScoreTabs()
+        [a, b].forEach { tabs.add($0) }
+        tabs.setPage(3, for: a)
+        var restored = ScoreTabs(encoded: tabs.encoded)
+        XCTAssertEqual(restored, tabs)
+        restored.keepOnly([a])
+        XCTAssertEqual(restored.selected?.pageIndex, 3)
+        restored.keepOnly([])
+        XCTAssertNil(restored.selected)
+        XCTAssertEqual(ScoreTabs(encoded: "nonsense"), ScoreTabs())
+        XCTAssertEqual(ScoreTabs(encoded: nil), ScoreTabs())
+    }
+}
+
+final class AutoScrollTests: TemporaryFolderTestCase {
+    func testTakesTheChosenTimeAndStopsAtTheEnd() {
+        var position = -50.0, time = 0.0
+        while position < 950, time < 1_000 {
+            position = AutoScroll.next(from: position, top: -50, bottom: 950, duration: 100, elapsed: 0.02)
+            time += 0.02
+        }
+        XCTAssertEqual(time, 100, accuracy: 0.1)
+        XCTAssertEqual(position, 950)
+    }
+
+    func testInterruptionsAndShortSongsDoNotJump() {
+        XCTAssertEqual(AutoScroll.next(from: 100, top: 0, bottom: 1_000, duration: 100, elapsed: 60), 105)
+        XCTAssertEqual(AutoScroll.next(from: 100, top: 0, bottom: 1_000, duration: 100, elapsed: -1), 100)
+        XCTAssertEqual(AutoScroll.next(from: 0, top: 0, bottom: -20, duration: 100, elapsed: 1), 0)
+        XCTAssertEqual(AutoScroll.next(from: 7, top: 0, bottom: 100, duration: 0, elapsed: 1), 7)
+    }
+}
+
 final class SongTests: TemporaryFolderTestCase {
+    func testDuration() {
+        var song = Song(body: "{title: A}\n{duration: 3:45}\nWords")
+        XCTAssertEqual(song.duration, 225)
+        song.duration = 65
+        XCTAssertEqual(song.body, "{title: A}\n{duration: 1:05}\nWords")
+        XCTAssertEqual(song.shownLines.count, 1, "The duration is not part of the words")
+        song.duration = nil
+        XCTAssertEqual(song.body, "{title: A}\nWords")
+        for (text, seconds) in [("268", 268.0), ("1:00:05", 3605), ("0:09", 9)] {
+            XCTAssertEqual(Song(body: "{duration: \(text)}").duration, seconds, text)
+        }
+        for text in ["", "0", "abc", "3:", "-5", "1:2:3:4", "99999999999999999999"] {
+            XCTAssertNil(Song(body: "{duration: \(text)}").duration, text)
+        }
+    }
+
     private let grace = """
     {title: Amazing Grace}
     {artist: John Newton}
@@ -875,6 +963,22 @@ final class ScanningTests: TemporaryFolderTestCase {
         }
         PaperCleaner.removeDarkEdges(&pixels, width: width, height: height)
         XCTAssertEqual(pixels.filter { $0 < 250 }.count, 0)
+    }
+
+    func testShadowNextToTheTableLeavesNoGrayStreak() {
+        // The shadow gets darker towards the right, where a strip of table shows.
+        let (width, height) = (1_200, 1_600)
+        for strip in [8, 25, 60] {
+            var pixels = [UInt8](repeating: 0, count: width * height)
+            for y in 0..<height {
+                for x in 0..<width {
+                    pixels[y * width + x] = x >= width - strip ? 45 : UInt8(237 * (1 - 0.5 * Double(x) / Double(width)))
+                }
+            }
+            PaperCleaner.clean(&pixels, width: width, height: height)
+            let row = pixels[(800 * width)..<(801 * width)]
+            XCTAssertGreaterThan(row.prefix(width - strip).min() ?? 0, 250, "Strip of \(strip)")
+        }
     }
 
     func testUnusualSizes() {

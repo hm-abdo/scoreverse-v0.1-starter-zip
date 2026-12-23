@@ -36,8 +36,8 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .searchable(text: $query.text, prompt: "Title, composer, instrument…")
             .navigationDestination(for: UUID.self) { id in
-                if let score = library.score(id) {
-                    PerformanceView(entries: [.init(id: id, score: score)])
+                if library.score(id) != nil {
+                    TabbedScoresView(opening: id, existing: Set(library.scores.map(\.id)))
                 }
             }
             .toolbar { controls }
