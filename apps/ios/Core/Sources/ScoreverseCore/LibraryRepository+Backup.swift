@@ -6,6 +6,13 @@ public struct RestoreSummary: Equatable, Sendable {
     public var songs = 0
     public var setlists = 0
     public var recordings = 0
+
+    public init(scores: Int = 0, songs: Int = 0, setlists: Int = 0, recordings: Int = 0) {
+        self.scores = scores
+        self.songs = songs
+        self.setlists = setlists
+        self.recordings = recordings
+    }
 }
 
 extension LibraryRepository {
