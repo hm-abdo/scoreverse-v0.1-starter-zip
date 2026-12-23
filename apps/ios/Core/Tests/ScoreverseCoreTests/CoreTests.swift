@@ -169,6 +169,18 @@ final class LibraryRepositoryTests: TemporaryFolderTestCase {
         XCTAssertEqual(try repository.setlists(), [])
     }
 
+    func testSongs() throws {
+        let repository = try open()
+        var song = Song(body: "{title: É}\n[C]La 'la'", dateAdded: Date(timeIntervalSince1970: 5))
+        try repository.save(song)
+        song.transpose = -3
+        song.body += "\nmore"
+        try repository.save(song)
+        XCTAssertEqual(try open().songs(), [song])
+        try repository.deleteSong(song.id)
+        XCTAssertEqual(try repository.songs(), [])
+    }
+
     func testSetlists() throws {
         let a = try importer.importFile(at: makeSource()), b = try importer.importFile(at: makeSource())
         let repository = try open()
@@ -513,5 +525,183 @@ final class TunerTests: TemporaryFolderTestCase {
         XCTAssertEqual(flat.cents, -10.8, accuracy: 0.1)
         let string = NoteReading(frequency: 100, targets: [40, 45, 50])
         XCTAssertEqual(string.midi, 45, "Nearest string, even when more than a semitone away")
+    }
+}
+
+final class ChordTests: TemporaryFolderTestCase {
+    func testReadsChordsButNotWords() {
+        for name in ["C", "F#m7", "Bbmaj7", "Dsus4", "G/B", "E7#9", "Am7b5", "C6/9", "Bdim", "D(add9)", "Ab+", "F♯m"] {
+            XCTAssertNotNil(Chord(name), name)
+        }
+        for name in ["", "N.C.", "Hello", "Amazing", "Be", "Do", "Coda", "G/", "C/x", "c", "Add"] {
+            XCTAssertNil(Chord(name), name)
+        }
+        XCTAssertEqual(Chord("Bbm7b5/Eb")?.displayText, "B♭m7♭5/E♭")
+        XCTAssertEqual(Chord("G/B")?.pitchClasses, [7, 11, 2])
+        XCTAssertEqual(Chord("C/D")?.pitchClasses, [0, 4, 7, 2])
+    }
+
+    private func transpose(_ chords: String, _ semitones: Int, from key: String?) -> String {
+        let transposer = Transposer(semitones: semitones, from: key)
+        return chords.split(separator: " ").map { transposer.transpose(String($0)) }.joined(separator: " ")
+    }
+
+    func testSpellingFollowsTheKey() {
+        XCTAssertEqual(transpose("C F G Am Dm7 G/B", 2, from: "C"), "D G A Bm Em7 A/C#")
+        XCTAssertEqual(transpose("C F G Am Em", 3, from: "C"), "Eb Ab Bb Cm Gm")
+        XCTAssertEqual(transpose("G C D Em B7", 4, from: "G"), "B E F# G#m D#7")
+        XCTAssertEqual(transpose("Am F C G E7", 5, from: "Am"), "Dm Bb F C A7")
+        XCTAssertEqual(transpose("D A Bm F#m G", -2, from: "D"), "C G Am Em F")
+        XCTAssertEqual(transpose("C N.C. Ab", 1, from: "C"), "Db N.C. A")
+        XCTAssertEqual(Transposer(semitones: 3, from: "F#m").key, "Am")
+        XCTAssertEqual(Transposer(semitones: 1, from: "A minor").key, "Bb minor")
+    }
+
+    func testEveryTranspositionHasTheRightPitchAndReturns() {
+        let chords = ["C", "Db", "D#m", "E7", "F", "F#dim", "G/B", "Ab", "Bbm7", "B"]
+        for key in ["C", "G", "Eb", "F#m", "Bbm", nil] {
+            for semitones in -11...11 {
+                let there = Transposer(semitones: semitones, from: key)
+                let back = Transposer(semitones: -semitones, from: there.key)
+                for name in chords {
+                    let moved = there.transpose(name)
+                    let expected = ((Chord(name)!.root.pitchClass + semitones) % 12 + 12) % 12
+                    XCTAssertEqual(Chord(moved)?.root.pitchClass, expected, "\(name) by \(semitones) gave \(moved)")
+                    XCTAssertEqual(Chord(back.transpose(moved))?.pitchClasses?.first, Chord(name)?.pitchClasses?.first)
+                }
+            }
+        }
+    }
+
+    func testFamiliarShapesComeFirst() {
+        let guitar = ["C": "x32010", "G": "320003", "D": "xx0232", "A": "x02220", "E": "022100", "Am": "x02210",
+                      "Em": "022000", "Dm": "xx0231", "F": "133211", "Bm": "x24432", "E7": "020100", "G7": "320001",
+                      "C7": "x32310", "A7": "x02020", "B7": "x21202", "D/F#": "200232"]
+        for (name, shape) in guitar {
+            XCTAssertEqual(FrettedInstrument.guitar.shapes(for: Chord(name)!).first?.text, shape, name)
+        }
+        for (name, shape) in ["C": "0003", "F": "2010", "Am": "2000", "G": "0232", "A": "2100", "C7": "0001"] {
+            XCTAssertEqual(FrettedInstrument.ukulele.shapes(for: Chord(name)!).first?.text, shape, name)
+        }
+    }
+
+    func testEveryShapeContainsOnlyNotesOfItsChord() {
+        for instrument in FrettedInstrument.all {
+            for root in ["C", "F#", "Bb"] {
+                for suffix in Chord.commonSuffixes {
+                    let chord = Chord(root + suffix)!
+                    let shapes = instrument.shapes(for: chord)
+                    XCTAssertFalse(shapes.isEmpty, "\(instrument.name) \(chord.text)")
+                    for shape in shapes {
+                        for (string, fret) in zip(instrument.strings, shape.frets) {
+                            if let fret { XCTAssertTrue(chord.pitchClasses!.contains((string + fret) % 12), "\(chord.text) \(shape.text)") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+final class SongTests: TemporaryFolderTestCase {
+    private let grace = """
+    {title: Amazing Grace}
+    {artist: John Newton}
+    {key: G}
+    # private note
+    {start_of_verse: Verse 1}
+    A[G]mazing [G7]grace, how [C]sweet the [G]sound
+    {end_of_verse}
+
+    {soc}
+    I [Em]once was [N.C.]lost [D7]
+    {eoc}
+    {sot}
+    e|--[0]--|
+    {eot}
+    {x_unknown: kept}
+    """
+
+    private func lyrics(_ song: Song) -> [LyricLine] {
+        song.shownLines.compactMap { if case .lyrics(let line) = $0.kind { return line } else { return nil } }
+    }
+
+    func testReadsSong() {
+        let song = Song(body: grace)
+        XCTAssertEqual([song.title, song.artist, song.shownKey], ["Amazing Grace", "John Newton", "G"])
+        XCTAssertEqual(lyrics(song).first?.text, "Amazing grace, how sweet the sound")
+        XCTAssertEqual(lyrics(song).first?.chords.first, .init(offset: 1, name: "G"))
+        XCTAssertEqual(song.shownChords.map(\.text), ["G", "G7", "C", "Em", "D7"])
+        let kinds = song.shownLines.map(\.kind)
+        XCTAssertTrue(kinds.contains(.heading("Verse 1")))
+        XCTAssertTrue(kinds.contains(.heading("Chorus")))
+        XCTAssertTrue(kinds.contains(.preformatted("e|--[0]--|")))
+        XCTAssertEqual(song.shownLines.filter(\.isChorus).count, 2)
+    }
+
+    func testEveryLineIsRebuiltExactly() {
+        for line in ["", "plain", "[C]", "[C][G]la", "a[C]b[D]", "un[closed", "[C]é🎵[D]x", "[ C ] odd", "[]x", "  [Am] "] {
+            XCTAssertEqual(LyricLine(source: line).source, line)
+        }
+    }
+
+    func testExportChangesChordsOnly() {
+        var song = Song(body: grace)
+        XCTAssertEqual(song.exportedText, grace)
+        song.transpose = 2
+        let text = song.exportedText
+        XCTAssertTrue(text.contains("{key: A}"))
+        XCTAssertTrue(text.contains("A[A]mazing [A7]grace, how [D]sweet the [A]sound"))
+        XCTAssertTrue(text.contains("I [F#m]once was [N.C.]lost [E7]"))
+        for kept in ["# private note", "e|--[0]--|", "{x_unknown: kept}"] { XCTAssertTrue(text.contains(kept), kept) }
+        XCTAssertEqual(Song(body: text, transpose: -2).exportedText, grace)
+    }
+
+    func testPlacingChords() {
+        var line = LyricLine(source: "[G]Hello wor[C]ld")
+        line.setChord("D", at: 6)
+        XCTAssertEqual(line.source, "[G]Hello [D]wor[C]ld")
+        line.setChord(nil, at: 9)
+        line.setChord("Am", at: 0)
+        XCTAssertEqual(line.source, "[Am]Hello [D]world")
+        XCTAssertEqual(SongText.replacing(line: 1, with: line, in: "x\ny\nz"), "x\n[Am]Hello [D]world\nz")
+    }
+
+    func testWordsKeepSplitWordsTogether() {
+        let words = LyricLine(source: "A[G]mazing [C]grace [D]").words
+        XCTAssertEqual(words.map { $0.map(\.text) }, [["A", "mazing "], ["grace "], [""]])
+        XCTAssertEqual(words.map { $0.map(\.chord) }, [[nil, "G"], ["C"], ["D"]])
+        XCTAssertEqual(LyricLine(source: "[C][G]").words.flatMap { $0 }.map(\.chord), ["C", "G"])
+    }
+
+    func testChangingDetails() {
+        var body = "[C]La"
+        body = SongText.setting("key", to: "C", in: body)
+        body = SongText.setting("title", to: "One\n}", in: body)
+        body = SongText.setting("artist", to: "Me", in: body)
+        XCTAssertEqual(body, "{title: One )}\n{artist: Me}\n{key: C}\n[C]La")
+        body = SongText.setting("artist", to: " ", in: body)
+        XCTAssertEqual(body, "{title: One )}\n{key: C}\n[C]La")
+    }
+
+    func testImportsChordsWrittenAboveTheWords() {
+        let sheet = "[Verse 1]\r\nG       C\r\nHello big world\r\n\r\nAm  F  G\r\nEnd\r\n       D"
+        XCTAssertEqual(SongText.imported(sheet, fallbackTitle: "File"), """
+        {title: File}
+        {comment: Verse 1}
+        [G]Hello bi[C]g world
+
+        [Am]End [F]   [G]
+               [D]
+        """)
+        XCTAssertEqual(SongText.imported("{t: Mine}\n[C]x", fallbackTitle: "File"), "{t: Mine}\n[C]x")
+        XCTAssertEqual(SongText.imported("Just words", fallbackTitle: "File"), "{title: File}\nJust words")
+    }
+
+    func testSearch() {
+        let song = Song(body: grace)
+        XCTAssertTrue(song.matches("newton SWEET"))
+        XCTAssertFalse(song.matches("mozart"))
+        XCTAssertTrue(song.matches(""))
     }
 }

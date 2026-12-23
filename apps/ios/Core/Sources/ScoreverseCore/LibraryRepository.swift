@@ -104,6 +104,14 @@ public final class LibraryRepository {
         );
         CREATE INDEX setlist_items_by_setlist ON setlist_items(setlist_id, position);
         CREATE INDEX setlist_items_by_score ON setlist_items(score_id);
+        """,
+        """
+        CREATE TABLE songs (
+            id TEXT PRIMARY KEY NOT NULL,
+            body TEXT NOT NULL,
+            transpose INTEGER NOT NULL DEFAULT 0,
+            date_added REAL NOT NULL
+        );
         """
     ]
 
@@ -294,6 +302,27 @@ public final class LibraryRepository {
 
     public func deleteSetlist(_ id: UUID) throws {
         try database.run("DELETE FROM setlists WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    // MARK: Songs
+
+    public func songs() throws -> [Song] {
+        try database.query("SELECT id, body, transpose, date_added FROM songs") { row in
+            Song(id: try row.uuid(0), body: row.text(1), transpose: row.int(2), dateAdded: row.date(3))
+        }
+    }
+
+    /// Creates the song, or replaces the stored one with the same id.
+    public func save(_ song: Song) throws {
+        try database.run("""
+            INSERT INTO songs (id, body, transpose, date_added) VALUES (?, ?, ?, ?)
+            ON CONFLICT (id) DO UPDATE SET body = excluded.body, transpose = excluded.transpose
+            """, [.text(song.id.uuidString), .text(song.body), .int(song.transpose),
+                  .real(song.dateAdded.timeIntervalSince1970)])
+    }
+
+    public func deleteSong(_ id: UUID) throws {
+        try database.run("DELETE FROM songs WHERE id = ?", [.text(id.uuidString)])
     }
 
     // MARK: Bookmarks
