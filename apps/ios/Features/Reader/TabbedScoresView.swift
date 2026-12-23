@@ -5,6 +5,7 @@ import SwiftUI
 /// Only the score in front is loaded, so many tabs cost no more memory than one.
 struct TabbedScoresView: View {
     @EnvironmentObject private var library: ScoreLibraryStore
+    @EnvironmentObject private var handsFree: HandsFreeController
     @AppStorage(SettingsKey.scoreTabs) private var stored: String?
     @State private var tabs: ScoreTabs
     @State private var isFullScreen = false
@@ -37,7 +38,8 @@ struct TabbedScoresView: View {
                 .id(score.id)
             }
         }
-        .keepsScreenLit(isFullScreen || showsPlayer)
+        .keepsScreenLit(isFullScreen || showsPlayer || handsFree.isOn)
+        .onDisappear { handsFree.stop() }
         .onAppear { stored = tabs.encoded }
         .onChange(of: tabs) { _, tabs in stored = tabs.encoded }
         .sheet(isPresented: $isChoosing) {

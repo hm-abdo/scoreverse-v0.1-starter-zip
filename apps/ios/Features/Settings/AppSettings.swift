@@ -9,6 +9,7 @@ enum SettingsKey {
     static let songStyle = "songStyle"
     static let chordInstrument = "chordInstrument"
     static let lastBackup = "lastBackup"
+    static let headGesture = "headGesture"
     static let scoreTabs = "scoreTabs"
     static let librarySort = "librarySort"
 }

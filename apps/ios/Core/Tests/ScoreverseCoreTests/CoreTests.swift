@@ -697,6 +697,122 @@ final class ScoreTabsTests: TemporaryFolderTestCase {
     }
 }
 
+final class HeadGestureTests: TemporaryFolderTestCase {
+    /// Feeds a detector 15 poses per second, like the camera does.
+    private struct Player {
+        var detector: HeadGestureDetector
+        var time = 0.0
+        var events: [HeadGestureDetector.Event] = []
+
+        init(_ gesture: HeadGesture = HeadGesture(axis: .roll, angle: 25)) { detector = HeadGestureDetector(gesture: gesture) }
+
+        mutating func hold(_ seconds: Double, _ pose: (Double) -> HeadPose?) {
+            let start = time
+            while time < start + seconds {
+                if let event = detector.update(pose(time - start), at: time) { events.append(event) }
+                time += 1.0 / 15
+            }
+        }
+        mutating func tilt(_ roll: Double, for seconds: Double = 0.6) { hold(seconds) { _ in HeadPose(roll: roll, yaw: 0) } }
+    }
+
+    func testTiltsTurnPagesOncePerMovement() {
+        var player = Player()
+        player.tilt(3, for: 2)
+        player.tilt(28, for: 2)
+        XCTAssertEqual(player.events, [.next], "Holding the tilt turns only one page")
+        player.tilt(3)
+        player.tilt(-22)
+        player.tilt(3)
+        player.tilt(28)
+        XCTAssertEqual(player.events, [.next, .previous, .next])
+    }
+
+    func testTheOtherDirectionAndTurning() {
+        var player = Player(HeadGesture(axis: .yaw, angle: -30))
+        player.tilt(0, for: 2)
+        player.tilt(40)
+        XCTAssertEqual(player.events, [], "Tilting does nothing for someone who turns the head")
+        player.tilt(0)
+        player.hold(0.6) { _ in HeadPose(roll: 0, yaw: -28) }
+        XCTAssertEqual(player.events, [.next])
+    }
+
+    func testPlayingDoesNotTurnPages() {
+        var player = Player()
+        // Half an hour of swaying, with a quick jerk and a wrong measurement every few seconds.
+        player.hold(1_800) { time in
+            let beat = time.truncatingRemainder(dividingBy: 7)
+            if beat < 0.15 { return HeadPose(roll: 30, yaw: 0) }
+            return HeadPose(roll: 7 * sin(time * 2.1) + 3 * sin(time * 0.05), yaw: 20 * sin(time * 0.7))
+        }
+        XCTAssertEqual(player.events, [])
+        player.tilt(0, for: 2)
+        player.tilt(30)
+        XCTAssertEqual(player.events, [.next], "It still works afterwards")
+    }
+
+    func testLookingAwayAndANewPosture() {
+        var player = Player()
+        player.tilt(0, for: 2)
+        player.hold(1) { _ in nil }
+        player.tilt(30)
+        XCTAssertEqual(player.events, [], "Someone coming back tilted turns nothing")
+        player.tilt(0, for: 2)
+        // Leaning for long becomes the new middle, at the price of one turn.
+        player.tilt(18, for: 9)
+        XCTAssertEqual(player.events, [.next])
+        player.tilt(43)
+        XCTAssertEqual(player.events, [.next, .next])
+        // After a longer break, the position is learned again.
+        player.hold(4) { _ in nil }
+        player.tilt(-20, for: 2)
+        player.tilt(5)
+        XCTAssertEqual(player.events, [.next, .next, .next])
+    }
+
+    func testManyTurnsInARowPause() {
+        var player = Player()
+        player.tilt(0, for: 2)
+        for _ in 0..<5 {
+            player.tilt(30, for: 0.4)
+            player.tilt(0, for: 0.4)
+        }
+        XCTAssertEqual(player.events, [.next, .next, .next, .next, .tooMany])
+    }
+
+    func testSetupLearnsTheMovement() {
+        func learn(_ poses: [(Double, HeadPose?)]) -> HeadGestureSetup.Step {
+            var setup = HeadGestureSetup(), time = 0.0
+            for (seconds, pose) in poses {
+                let end = time + seconds
+                while time < end {
+                    setup.update(pose, at: time)
+                    time += 1.0 / 15
+                }
+            }
+            return setup.step
+        }
+        let rest = HeadPose(roll: 4, yaw: -5)
+        XCTAssertEqual(learn([(3, nil)]), .lookAtMusic)
+        XCTAssertEqual(learn([(2, rest)]), .moveHead)
+        XCTAssertEqual(learn([(2, rest), (1, HeadPose(roll: 14, yaw: -5))]), .moveHead, "Too small")
+        XCTAssertEqual(learn([(2, rest), (0.1, HeadPose(roll: 40, yaw: 0)), (1, rest)]), .moveHead, "Too short")
+        XCTAssertEqual(learn([(2, rest), (1, HeadPose(roll: -20, yaw: 5))]), .lookBack)
+        XCTAssertEqual(
+            learn([(2, rest), (0.5, HeadPose(roll: -16, yaw: 5)), (0.5, HeadPose(roll: -26, yaw: 5)), (1, rest)]),
+            .done(HeadGesture(axis: .roll, angle: -30))
+        )
+        XCTAssertEqual(learn([(2, rest), (1, HeadPose(roll: 8, yaw: 25)), (1, rest)]), .done(HeadGesture(axis: .yaw, angle: 30)))
+    }
+
+    func testSavingTheMovement() {
+        let gesture = HeadGesture(axis: .yaw, angle: -21.5)
+        XCTAssertEqual(HeadGesture(encoded: gesture.encoded), gesture)
+        for text in [nil, "", "nonsense", "{\"axis\":\"roll\",\"angle\":0}"] as [String?] { XCTAssertNil(HeadGesture(encoded: text)) }
+    }
+}
+
 final class AutoScrollTests: TemporaryFolderTestCase {
     func testTakesTheChosenTimeAndStopsAtTheEnd() {
         var position = -50.0, time = 0.0

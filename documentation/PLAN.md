@@ -202,7 +202,7 @@ Each version ends with working software. The next does not start until its tests
 | **Later: accounts and sync** | Backend, Sign in with Apple, sync, conflicts, versions | Account (optional) |
 | **V0.8 Web** | Library, viewer, search, setlists, read-only ink | Account |
 | **V0.9 Recognition** | Recognition, correction editor, MusicXML and MIDI export, notation transposition | – |
-| **V0.10 Hands-free** | Face and head gestures, calibration, emergency pause | Camera |
+| **V0.10 Hands-free** | Head gestures, calibration, emergency pause. *Built before V0.8. Winks: later, if players ask* | Camera |
 | **V1.0 Release** | StoreKit purchase, restore, server checks; security and accessibility review; App Store | – |
 
 Collaboration (groups, shared annotations) follows the web app, once sync has proven reliable.

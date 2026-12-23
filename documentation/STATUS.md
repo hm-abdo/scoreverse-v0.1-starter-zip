@@ -15,6 +15,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core, simulator and UI tests passed on both. Camera: not tested |
 | **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
 | **V0.7.1** songs that scroll by themselves, several scores in tabs, cleaner scan edges | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.10** hands-free page turns by moving the head | Yes | Core tests passed, with simulated movements. Screens: not compiled yet. Camera and real playing: not tested |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
@@ -25,6 +26,8 @@ iPhone simulator; results are on the repository's Actions page.
 - Metronome sound, and the tuner with a microphone. Their timing and accuracy are tested with generated audio.
 - The document camera, and how well real, creased or curved paper is cleaned.
 - Recording: sound quality, recording while the metronome runs, and an interruption by a phone call.
+- Hands-free: the camera, light, glasses, and how often a page turns by mistake while really playing. The goal
+  is less than one false turn in 30 minutes; so far only simulated swaying has been tried.
 - Large PDFs: speed and memory.
 
 ## Known limitations
@@ -46,8 +49,10 @@ iPhone simulator; results are on the repository's Actions page.
 - Backups are not encrypted: anyone with the file can read it.
 - Tabs show one score at a time, not two side by side. Switching tabs stops a recording.
 - Songs import from ChordPro and plain text only, not from PDF or Word.
+- Hands-free knows head tilts and turns, not winks. It works in scores and setlists, not in songs.
 - An AI Studio tab appears when that feature works.
 
 ## Next
 
-V0.8 web version. Accounts and sync wait until an online service is chosen. The full roadmap is in [PLAN.md](PLAN.md).
+V0.8 web version. Accounts, sync and note recognition wait until an online service is chosen. V0.10 was built
+before V0.8 and V0.9 because it needs no online service. The full roadmap is in [PLAN.md](PLAN.md).

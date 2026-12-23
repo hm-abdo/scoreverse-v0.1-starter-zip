@@ -17,6 +17,7 @@ struct ScoreReaderView: View {
     let onOpenAnother: (() -> Void)?
     @EnvironmentObject private var library: ScoreLibraryStore
     @EnvironmentObject private var metronome: MetronomeEngine
+    @EnvironmentObject private var handsFree: HandsFreeController
     @StateObject private var model: ReaderModel
     @StateObject private var player = PlayerModel()
     @StateObject private var recorder = SoundRecorder()
@@ -29,6 +30,7 @@ struct ScoreReaderView: View {
     @State private var isAnnotating = false
     @State private var showingPages = false
     @State private var showingDetails = false
+    @State private var settingUpHandsFree = false
     @State private var confirmingClear = false
     @State private var namingBookmark = false
     @State private var bookmarkName = ""
@@ -60,7 +62,7 @@ struct ScoreReaderView: View {
 
     /// False while a sheet or dialog is open, so pedals and typing go there instead.
     private var acceptsKeys: Bool {
-        !isCovered && !showingPages && !showingDetails && !confirmingClear && !namingBookmark && model.errorMessage == nil
+        !isCovered && !showingPages && !showingDetails && !settingUpHandsFree && !confirmingClear && !namingBookmark && model.errorMessage == nil
     }
 
     /// Every way of turning pages ends up here.
@@ -128,6 +130,13 @@ struct ScoreReaderView: View {
                     onSelect: model.go(toPage:)
                 )
             }
+            .onReceive(handsFree.commands) { command in
+                // No page turns behind an open window or under a pen.
+                if acceptsKeys, !isAnnotating { perform(command) }
+            }
+            .sheet(isPresented: $settingUpHandsFree) {
+                HandsFreeSetupView { isLearned in if isLearned { handsFree.start() } }
+            }
             .sheet(isPresented: $showingDetails) { ScoreDetailsView(score: score) }
             .alert("Bookmark page \(model.pageIndex + 1)", isPresented: $namingBookmark) {
                 TextField("Name", text: $bookmarkName)
@@ -194,6 +203,7 @@ struct ScoreReaderView: View {
             onCommand: perform
         )
             .ignoresSafeArea(edges: isFullScreen ? .all : .bottom)
+            .overlay(alignment: .topLeading) { HandsFreeBadge() }
             .overlay(alignment: .topTrailing) {
                 if isFullScreen {
                     Button { isFullScreen = false } label: {
@@ -270,6 +280,11 @@ struct ScoreReaderView: View {
                 }
                 Button { metronome.toggle() } label: {
                     Label(metronome.isRunning ? "Stop metronome" : "Start metronome", systemImage: "metronome")
+                }
+                Button {
+                    if handsFree.isOn { handsFree.stop() } else if handsFree.gesture == nil { settingUpHandsFree = true } else { handsFree.start() }
+                } label: {
+                    Label(handsFree.isOn ? "Turn off hands-free" : "Turn pages with your head", systemImage: "face.smiling")
                 }
                 Button { openPages() } label: { Label("All pages", systemImage: "square.grid.2x2") }
                 bookmarkButton

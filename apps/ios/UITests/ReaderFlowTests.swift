@@ -247,6 +247,39 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Tab Après un rêve"].exists, "One score needs no tabs")
     }
 
+    func testHeadMovementsTurnPages() {
+        app.terminate()
+        // The simulator has no camera, so a pretend head tilts every four seconds.
+        app.launchArguments = ["-demoLibrary", "-resetDemoLibrary", "-demoHandsFree"]
+        app.launch()
+        openTab("Settings")
+        tap(app.buttons["Hands-free page turns"])
+        XCTAssertTrue(app.buttons["Set up"].waitForExistence(timeout: 20))
+        capture("35-hands-free-settings")
+
+        openTab("Library")
+        tap(button(containing: "Prelude in C"))
+        waitForPage("page 1 of 3")
+        // The first time, the app learns the movement.
+        tap(app.buttons["More"])
+        tap(app.buttons["Turn pages with your head"])
+        XCTAssertTrue(app.navigationBars["Hands-free setup"].waitForExistence(timeout: 20))
+        capture("36-hands-free-setup")
+        XCTAssertTrue(app.staticTexts["Ready"].waitForExistence(timeout: 30), "The movement was not learned")
+        capture("37-hands-free-ready")
+        tap(app.buttons["Done"])
+
+        // Nobody touches the screen: the head turns the pages.
+        waitForPage("page 3 of 3")
+        capture("38-hands-free")
+        tap(app.buttons["Pause hands-free"])
+        XCTAssertTrue(app.buttons["Resume hands-free"].waitForExistence(timeout: 20))
+        // Touch still works while paused, and the page then stays where it is.
+        tap(app.buttons["Previous page"])
+        waitForPage("page 2 of 3")
+        XCTAssertFalse(button(containing: "page 3 of 3").waitForExistence(timeout: 9), "A page turned while paused")
+    }
+
     func testPlayingAlongTurnsPages() {
         tap(button(containing: "Prelude in C"))
         waitForPage("page 1 of 3")

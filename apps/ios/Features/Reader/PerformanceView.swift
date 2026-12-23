@@ -10,6 +10,7 @@ struct PerformanceView: View {
 
     let entries: [Entry]
     @EnvironmentObject private var library: ScoreLibraryStore
+    @EnvironmentObject private var handsFree: HandsFreeController
     @State private var index = 0
     @State private var startsAtEnd = false
     @State private var isFullScreen = false
@@ -40,7 +41,8 @@ struct PerformanceView: View {
             }
         }
         // In full screen or while playing along, the music stays lit, however long the piece is.
-        .keepsScreenLit(isFullScreen || showsPlayer)
+        .keepsScreenLit(isFullScreen || showsPlayer || handsFree.isOn)
+        .onDisappear { handsFree.stop() }
     }
 
     private func title(at index: Int) -> String? {

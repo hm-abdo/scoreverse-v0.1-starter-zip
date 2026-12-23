@@ -4,6 +4,7 @@ import SwiftUI
 struct SCOREVERSEApp: App {
     @StateObject private var library = Self.makeLibrary()
     @StateObject private var metronome = MetronomeEngine()
+    @StateObject private var handsFree = HandsFreeController()
     @AppStorage(SettingsKey.appearance) private var appearance = Appearance.system
 
     var body: some Scene {
@@ -11,6 +12,7 @@ struct SCOREVERSEApp: App {
             RootView()
                 .environmentObject(library)
                 .environmentObject(metronome)
+                .environmentObject(handsFree)
                 .preferredColorScheme(appearance.colorScheme)
         }
     }

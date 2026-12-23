@@ -10,6 +10,7 @@ apps/ios/
 │   ├── Setlists/          Setlist list and editor
 │   ├── MusicTools/        Metronome and tuner
 │   ├── Practice/          Recorder, player, page turns, practice history
+│   ├── HandsFree/         Page turns by head movement: camera, setup, on-screen pause
 │   ├── Scanner/           Photos of paper to a PDF score
 │   ├── LyricsChords/      Songs: sheet, scrolling, editor, chord diagrams, printing
 │   ├── Annotation/        Ink: one canvas per page, autosave

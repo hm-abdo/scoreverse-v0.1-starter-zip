@@ -26,6 +26,7 @@ struct SettingsView: View {
                 }
                 Section {
                     NavigationLink("Page-turn pedal") { PedalSettingsView() }
+                    NavigationLink("Hands-free page turns") { HandsFreeSettingsView() }
                 }
                 Section {
                     NavigationLink("Backup") { BackupView() }
