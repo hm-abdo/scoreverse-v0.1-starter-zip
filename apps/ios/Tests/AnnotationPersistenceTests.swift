@@ -236,14 +236,14 @@ final class ScanProcessorTests: XCTestCase {
         }
         for step in 1..<20 {
             let x = width * step / 20, y = height * step / 20
-            // The outer 2 % is empty paper on this page, so nothing there may be dark.
+            // The outer 6 % is empty paper on this page, so it must be white, without dark lines or gray streaks.
             for (name, values) in [
-                ("top", profile({ (x, $0) }, depth: height / 50)),
-                ("bottom", profile({ (x, height - 1 - $0) }, depth: height / 50)),
-                ("left", profile({ ($0, y) }, depth: width / 50)),
-                ("right", profile({ (width - 1 - $0, y) }, depth: width / 50))
+                ("top", profile({ (x, $0) }, depth: height * 6 / 100)),
+                ("bottom", profile({ (x, height - 1 - $0) }, depth: height * 6 / 100)),
+                ("left", profile({ ($0, y) }, depth: width * 6 / 100)),
+                ("right", profile({ (width - 1 - $0, y) }, depth: width * 6 / 100))
             ] {
-                XCTAssertGreaterThan(try XCTUnwrap(values.min()), 150, "\(name) edge at \(step)/20, from the edge inwards: \(values), corners \(page.corners.points)")
+                XCTAssertGreaterThan(try XCTUnwrap(values.min()), 240, "\(name) edge at \(step)/20, from the edge inwards: \(values), corners \(page.corners.points)")
             }
         }
         page.corners = try XCTUnwrap(PageCorners(topLeft: c[0], topRight: c[1], bottomRight: c[2], bottomLeft: c[3]))

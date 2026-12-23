@@ -72,6 +72,9 @@ enum ScanProcessor {
                 "inputTopLeft": points[0], "inputTopRight": points[1],
                 "inputBottomRight": points[2], "inputBottomLeft": points[3]
             ])
+            // The outermost line is partly blank. Left in, it would look like very bright
+            // paper, and the real paper next to it would turn gray.
+            result = result.cropped(to: result.extent.insetBy(dx: 2, dy: 2).integral)
         }
         let orientations: [CGImagePropertyOrientation] = [.up, .right, .down, .left]
         result = result.oriented(orientations[page.turns % 4])
