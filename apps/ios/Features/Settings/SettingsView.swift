@@ -27,6 +27,9 @@ struct SettingsView: View {
                 Section {
                     NavigationLink("Page-turn pedal") { PedalSettingsView() }
                 }
+                Section {
+                    NavigationLink("Backup") { BackupView() }
+                }
                 Section("About") {
                     LabeledContent("Scores on this device", value: "\(library.scores.count)")
                     LabeledContent("Version", value: version)

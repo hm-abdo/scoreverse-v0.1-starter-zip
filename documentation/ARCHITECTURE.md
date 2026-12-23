@@ -68,6 +68,9 @@ Documents/
 - **A scan keeps the photo and a list of choices** (corners, rotation, look) and applies them when the
   page is shown or saved, so every choice can be undone. Photos are temporary and deleted afterwards.
 - **Shadow removal is our own code** (`PaperCleaner`), so it is tested without a simulator.
+- **Restoring a backup only adds.** What is already in the library stays as it is, so an old backup
+  cannot undo newer work. The file is unpacked and checked completely before the library is touched.
+  The format is described in `BackupArchive`; iOS can make zip files but not open them.
 - **The metronome counts audio samples,** not screen or timer events, so it does not drift.
 - **The tuner analyses sound in memory** and stores nothing.
 - **Search runs in memory** (`LibraryQuery`), which makes ignoring accents simple.

@@ -13,6 +13,8 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core tests passed. PDF printing and song screens passed up to the chord editor, which has not been tested yet |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core tests passed. Screens: not compiled yet |
 | **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.7** backup and restore in one file | Yes | Core tests passed. Screens: not compiled yet |
+| **V0.7** accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
 
@@ -38,10 +40,12 @@ iPhone simulator; results are on the repository's Actions page.
 - Practice history counts the time a score is open, whether or not anyone plays.
 - A scan is lost if the app closes before it is saved, and pages cannot be added to a saved score.
 - The scanner makes a picture of the page. It does not read the notes.
+- Restoring adds what is missing and never changes or removes anything. Settings are not in a backup.
+- Backups are not encrypted: anyone with the file can read it.
 - Only one score can be open at a time.
 - Songs import from ChordPro and plain text only, not from PDF or Word.
 - An AI Studio tab appears when that feature works.
 
 ## Next
 
-V0.7 Accounts and sync, which needs an online service. The full roadmap is in [PLAN.md](PLAN.md).
+V0.7 accounts and sync, once an online service is chosen. The full roadmap is in [PLAN.md](PLAN.md).

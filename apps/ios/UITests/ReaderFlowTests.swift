@@ -253,6 +253,17 @@ final class ReaderFlowTests: XCTestCase {
         capture("28-scan-as-score")
     }
 
+    func testBackupScreen() {
+        openTab("Settings")
+        tap(app.buttons["Backup"])
+        XCTAssertTrue(app.buttons["Restore from backup"].waitForExistence(timeout: 10))
+        capture("29-backup")
+        tap(app.buttons["Create backup"])
+        // Next comes the system's own screen for choosing a place; only an error would show an alert.
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 8))
+        capture("30-backup-destination")
+    }
+
     /// Tabs are at the top on iPad and at the bottom on iPhone.
     private func openTab(_ name: String) {
         tap(app.buttons[name].firstMatch)

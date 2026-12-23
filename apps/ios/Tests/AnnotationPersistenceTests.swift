@@ -243,3 +243,27 @@ final class ScanProcessorTests: XCTestCase {
         XCTAssertThrowsError(try ScanProcessor.writePDF([ScanPage(photo: target)], to: target.appendingPathExtension("x")))
     }
 }
+
+@MainActor
+final class BackupStoreTests: XCTestCase {
+    func testBackupMovesALibraryToAnotherDevice() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folders = ["old", "new"].map { root.appendingPathComponent($0) }
+        for folder in folders { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let (old, new) = (ScoreLibraryStore(directory: folders[0]), ScoreLibraryStore(directory: folders[1]))
+        let pdf = root.appendingPathComponent("Étude.pdf")
+        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100)).writePDF(to: pdf) { $0.beginPage() }
+        await old.importPDFs(from: [pdf])
+        old.save(Song(body: "{title: Song}"))
+
+        let made = await old.makeBackup()
+        let backup = try XCTUnwrap(made)
+        defer { try? FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
+        await new.restoreBackup(from: backup)
+        XCTAssertEqual(new.notice?.title, "Backup restored")
+        XCTAssertEqual(new.scores.map(\.title), ["Étude"])
+        XCTAssertEqual(new.songs, old.songs)
+        XCTAssertNotNil(PDFDocument(url: new.fileURL(for: try XCTUnwrap(new.scores.first))))
+    }
+}

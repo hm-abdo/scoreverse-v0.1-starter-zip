@@ -288,6 +288,53 @@ final class ScoreLibraryStore: ObservableObject {
         change("Bookmark not removed") { try $0.deleteBookmark(bookmark.id) }
     }
 
+    // MARK: Backup
+
+    /// Makes a backup in a temporary folder of its own. Nil if that failed.
+    func makeBackup() async -> URL? {
+        guard let repository else {
+            reportUnavailable()
+            return nil
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Backup-\(UUID().uuidString)")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let entries = try repository.backupEntries(workFolder: folder)
+            let day = Date().formatted(.iso8601.year().month().day())
+            let url = folder.appendingPathComponent("SCOREVERSE \(day).scoreversebackup")
+            try await Task.detached(priority: .userInitiated) { try BackupArchive.write(entries, to: url) }.value
+            return url
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            notice = Notice(title: "Backup not made", message: error.localizedDescription)
+            return nil
+        }
+    }
+
+    func restoreBackup(from url: URL) async {
+        guard let repository else { return reportUnavailable() }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Restore-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
+            // Unpacked and checked completely before the library is touched.
+            try await Task.detached(priority: .userInitiated) {
+                let archive = folder.appendingPathComponent("archive"), unpacked = folder.appendingPathComponent("unpacked")
+                try Self.copyFile(at: url, to: archive)
+                try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
+                try BackupArchive.extract(archive, to: unpacked)
+            }.value
+            let added = try repository.merge(unpackedBackup: folder.appendingPathComponent("unpacked"))
+            try reload()
+            notice = Notice(
+                title: "Backup restored",
+                message: added == RestoreSummary() ? "Everything in this backup was already in your library."
+                    : "Added: \(added.scores) scores, \(added.songs) songs, \(added.setlists) setlists, \(added.recordings) recordings."
+            )
+        } catch {
+            notice = Notice(title: "Backup not restored", message: error.localizedDescription)
+        }
+    }
+
     // MARK: Helpers
 
     private func read<Value>(_ failureTitle: String, fallback: Value, _ work: (LibraryRepository) throws -> Value) -> Value {
