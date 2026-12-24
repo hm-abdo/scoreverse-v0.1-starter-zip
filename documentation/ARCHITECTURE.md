@@ -28,6 +28,9 @@ Folders for later modules (`backend/`, `ai-engine/`, …) are created with their
 | Application | `ScoreLibraryStore`, `ReaderModel`, `AnnotationController` | Core, Apple frameworks |
 | Domain and infrastructure | `ScoreverseCore` | Foundation and SQLite only |
 
+The web version in `apps/web` is separate: plain JavaScript, everything in the browser, nothing uploaded. Its
+only link to the iPad app is the backup file, whose format is described in `BackupArchive.swift`.
+
 ## Files on the iPad
 
 ```text

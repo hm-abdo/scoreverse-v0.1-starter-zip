@@ -200,7 +200,7 @@ Each version ends with working software. The next does not start until its tests
 | **V0.6 Scanner** | Camera capture, edge and perspective correction, clean-up, save as PDF. *No note recognition yet* | Camera |
 | **V0.7 Backup** | Backup and restore in one file. V0.7.1: scores in tabs, songs that scroll | – |
 | **Later: accounts and sync** | Backend, Sign in with Apple, sync, conflicts, versions | Account (optional) |
-| **V0.8 Web** | Library, viewer, search, setlists, read-only ink | Account |
+| **V0.8 Web** | Library, viewer, search, setlists, songs, from an iPad backup. *Built without accounts. Read-only ink: later* | – |
 | **V0.9 Recognition** | Recognition, correction editor, MusicXML and MIDI export, notation transposition | – |
 | **V0.10 Hands-free** | Head gestures, calibration, emergency pause. *Built before V0.8. Winks: later, if players ask* | Camera |
 | **V1.0 Release** | StoreKit purchase, restore, server checks; security and accessibility review; App Store | – |

@@ -10,6 +10,9 @@ See [documentation/STATUS.md](documentation/STATUS.md) for what is implemented, 
 and planned, [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built, and
 [documentation/PLAN.md](documentation/PLAN.md) for the road to V1.0.
 
+**On a computer, without a Mac:** the [web version](apps/web/README.md) opens a backup from the iPad app, or
+your own PDFs and songs, in a browser.
+
 ## Run it (first time)
 
 You need a Mac with a current version of Xcode, Apple's free app for building iPad apps.
