@@ -41,6 +41,22 @@ final class SongScroller: NSObject, ObservableObject {
         if isRunning { isRunning = false }
     }
 
+    /// Moves by about one screen, for pedals and head movements.
+    func turn(forward: Bool) {
+        guard let scrollView else { return }
+        let (top, bottom) = range(of: scrollView)
+        let insets = scrollView.adjustedContentInset
+        let target = AutoScroll.turned(
+            from: isRunning ? position : scrollView.contentOffset.y, forward: forward,
+            top: top, bottom: bottom, visible: scrollView.bounds.height - insets.top - insets.bottom
+        )
+        if isRunning {
+            position = target
+        } else {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: target), animated: true)
+        }
+    }
+
     private func range(of view: UIScrollView) -> (top: Double, bottom: Double) {
         let insets = view.adjustedContentInset
         return (-insets.top, view.contentSize.height + insets.bottom - view.bounds.height)
@@ -64,24 +80,39 @@ final class SongScroller: NSObject, ObservableObject {
     }
 }
 
-/// Finds the UIKit scroll view around a SwiftUI view. iOS 17 offers no other way
-/// to scroll to an exact position.
-struct ScrollViewFinder: UIViewRepresentable {
+/// Finds the UIKit scroll view around a SwiftUI view, since iOS 17 offers no other
+/// way to scroll to an exact position. It also hears page-turn pedals.
+struct SongScrollConnector: UIViewRepresentable {
     let scroller: SongScroller
+    /// False while a window is open, so that typing goes there.
+    let acceptsKeys: Bool
+    let pedalMapping: PedalMapping
+    let onCommand: (ReaderCommand) -> Void
 
-    func makeUIView(context: Context) -> UIView { FinderView(scroller: scroller) }
-    func updateUIView(_ view: UIView, context: Context) {}
+    func makeUIView(context: Context) -> ConnectorView { ConnectorView(scroller: scroller) }
 
-    private final class FinderView: UIView {
+    func updateUIView(_ view: ConnectorView, context: Context) {
+        view.onCommand = onCommand
+        view.pedalMapping = pedalMapping
+        view.acceptsKeys = acceptsKeys
+    }
+
+    final class ConnectorView: UIView {
+        var onCommand: (ReaderCommand) -> Void = { _ in }
+        var pedalMapping = PedalMapping.standard
+        var acceptsKeys = true {
+            didSet { if acceptsKeys, !oldValue { takeFocus() } }
+        }
         private let scroller: SongScroller
 
         init(scroller: SongScroller) {
             self.scroller = scroller
             super.init(frame: .zero)
-            isUserInteractionEnabled = false
         }
 
         required init?(coder: NSCoder) { fatalError("Not used") }
+
+        override var canBecomeFirstResponder: Bool { true }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -89,6 +120,23 @@ struct ScrollViewFinder: UIViewRepresentable {
             var view = superview
             while let current = view, !(current is UIScrollView) { view = current.superview }
             scroller.scrollView = view as? UIScrollView
+            takeFocus()
+        }
+
+        private func takeFocus() {
+            // Wait for a closing dialog to give the focus back first.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil, self.acceptsKeys else { return }
+                self.becomeFirstResponder()
+            }
+        }
+
+        override var keyCommands: [UIKeyCommand]? {
+            acceptsKeys ? pedalMapping.keyCommands(action: #selector(pedalPressed)) : nil
+        }
+
+        @objc private func pedalPressed(_ sender: UIKeyCommand) {
+            if let command = pedalMapping.command(for: sender) { onCommand(command) }
         }
     }
 }
@@ -98,6 +146,8 @@ struct SongScrollBar: View {
     @ObservedObject var scroller: SongScroller
     @Binding var duration: TimeInterval
     let onToggle: () -> Void
+    let onHandsFree: () -> Void
+    @EnvironmentObject private var handsFree: HandsFreeController
 
     var body: some View {
         HStack {
@@ -107,13 +157,21 @@ struct SongScrollBar: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityLabel(scroller.isRunning ? "Stop scrolling" : "Start scrolling")
+            Button(action: onHandsFree) {
+                Image(systemName: "face.smiling").frame(width: 20, height: 20)
+            }
+            .buttonStyle(.bordered)
+            .tint(handsFree.isOn ? .green : nil)
+            .accessibilityLabel(handsFree.isOn ? "Turn off hands-free" : "Turn pages with your head")
             Spacer()
             Stepper(value: $duration, in: 10...3_600, step: 5) {
-                Text("Length \(SongText.durationText(duration))").monospacedDigit()
+                Text(SongText.durationText(duration))
+                    .monospacedDigit()
+                    .accessibilityLabel("Length \(SongText.durationText(duration))")
             }
             .fixedSize()
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.bar)
     }

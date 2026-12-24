@@ -16,6 +16,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
 | **V0.7.1** songs that scroll by themselves, several scores in tabs, cleaner scan edges | Yes | Core tests passed. Screens: not compiled yet |
 | **V0.10** hands-free page turns by moving the head | Yes | Core tests passed, with simulated movements. Screens: not compiled yet. Camera and real playing: not tested |
+| **V0.11** pedals and head movements in songs, app icon | Yes | Core tests passed. Screens: not compiled yet |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
@@ -32,7 +33,7 @@ iPhone simulator; results are on the repository's Actions page.
 
 ## Known limitations
 
-- No app icon yet. Password-protected PDFs are refused with an explanation.
+- Password-protected PDFs are refused with an explanation.
 - The metronome and tuner stop when the app is in the background.
 - Tuner instruments are a fixed list; own tunings cannot be saved yet.
 - Setlists cannot be shared yet.
@@ -49,7 +50,7 @@ iPhone simulator; results are on the repository's Actions page.
 - Backups are not encrypted: anyone with the file can read it.
 - Tabs show one score at a time, not two side by side. Switching tabs stops a recording.
 - Songs import from ChordPro and plain text only, not from PDF or Word.
-- Hands-free knows head tilts and turns, not winks. It works in scores and setlists, not in songs.
+- Hands-free knows head tilts and turns, not winks.
 - An AI Studio tab appears when that feature works.
 
 ## Next

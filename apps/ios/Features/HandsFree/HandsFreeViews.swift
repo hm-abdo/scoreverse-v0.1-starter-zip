@@ -101,7 +101,7 @@ struct HandsFreeSettingsView: View {
                     Button("Forget my movement", role: .destructive) { handsFree.forgetGesture() }
                 }
             } footer: {
-                Text("Turn pages by moving your head. To use it, open a score and choose “Turn pages with your head” from the More menu. It turns off when you leave the score.")
+                Text("Turn pages by moving your head. To use it, open a score and choose “Turn pages with your head” from the More menu, or tap the face button in a song. It turns off when you leave the music.")
             }
             Section("Good to know") {
                 Label("Tap “Hands-free” on the music to pause at once. Touch and pedals always work.", systemImage: "pause.circle")

@@ -58,32 +58,10 @@ final class PedalPDFView: PDFView {
 
     override var keyCommands: [UIKeyCommand]? {
         guard acceptsKeys else { return super.keyCommands }
-        return pedalMapping.commands.keys.map { key in
-            let command = UIKeyCommand(input: key.input, modifierFlags: [], action: #selector(pedalPressed))
-            // Otherwise the PDF view would use the arrows for scrolling.
-            command.wantsPriorityOverSystemBehavior = true
-            return command
-        }
+        return pedalMapping.keyCommands(action: #selector(pedalPressed))
     }
 
     @objc private func pedalPressed(_ sender: UIKeyCommand) {
-        guard let key = PedalKey.allCases.first(where: { $0.input == sender.input }),
-              let command = pedalMapping[key] else { return }
-        onCommand(command)
-    }
-}
-
-private extension PedalKey {
-    var input: String {
-        switch self {
-        case .rightArrow: return UIKeyCommand.inputRightArrow
-        case .leftArrow: return UIKeyCommand.inputLeftArrow
-        case .downArrow: return UIKeyCommand.inputDownArrow
-        case .upArrow: return UIKeyCommand.inputUpArrow
-        case .pageDown: return UIKeyCommand.inputPageDown
-        case .pageUp: return UIKeyCommand.inputPageUp
-        case .space: return " "
-        case .returnKey: return "\r"
-        }
+        if let command = pedalMapping.command(for: sender) { onCommand(command) }
     }
 }

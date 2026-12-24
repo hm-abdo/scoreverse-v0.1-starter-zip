@@ -204,6 +204,17 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Start scrolling"].waitForExistence(timeout: 20))
         XCTAssertFalse(lastLine.exists && lastLine.isHittable, "The song must be longer than the screen")
         capture("31-song-before-scrolling")
+
+        // A pedal moves by one screen and back.
+        let firstVerse = app.descendants(matching: .any)["Verse 1"].firstMatch
+        XCTAssertTrue(firstVerse.isHittable)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        let gone = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: firstVerse)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "The pedal did not move the song")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        let back = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: firstVerse)
+        XCTAssertEqual(XCTWaiter.wait(for: [back], timeout: 20), .completed, "The pedal did not move the song back")
+
         tap(app.buttons["Start scrolling"])
         XCTAssertTrue(app.buttons["Stop scrolling"].waitForExistence(timeout: 20))
         // Nobody touches the screen: the last line arrives, and then the scrolling stops.

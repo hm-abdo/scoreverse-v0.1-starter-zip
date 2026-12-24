@@ -824,6 +824,17 @@ final class AutoScrollTests: TemporaryFolderTestCase {
         XCTAssertEqual(position, 950)
     }
 
+    func testTurningOneScreen() {
+        func turned(_ position: Double, _ forward: Bool, bottom: Double = 1_000) -> Double {
+            AutoScroll.turned(from: position, forward: forward, top: -50, bottom: bottom, visible: 500)
+        }
+        XCTAssertEqual(turned(-50, true), 350)
+        XCTAssertEqual(turned(350, false), -50)
+        XCTAssertEqual(turned(900, true), 1_000, "Stops at the end")
+        XCTAssertEqual(turned(100, false), -50, "Stops at the start")
+        XCTAssertEqual(turned(-50, true, bottom: -60), -50, "A short song does not move")
+    }
+
     func testInterruptionsAndShortSongsDoNotJump() {
         XCTAssertEqual(AutoScroll.next(from: 100, top: 0, bottom: 1_000, duration: 100, elapsed: 60), 105)
         XCTAssertEqual(AutoScroll.next(from: 100, top: 0, bottom: 1_000, duration: 100, elapsed: -1), 100)

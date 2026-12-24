@@ -4,9 +4,12 @@ import SwiftUI
 struct SongView: View {
     let song: Song
     @EnvironmentObject private var library: ScoreLibraryStore
+    @EnvironmentObject private var handsFree: HandsFreeController
+    @AppStorage(SettingsKey.pedalMapping) private var pedalMapping: String?
     @AppStorage(SettingsKey.songStyle) private var storedStyle: String?
     @StateObject private var scroller = SongScroller()
     @State private var isEditing = false
+    @State private var settingUpHandsFree = false
     @State private var showingChords = false
     @State private var showingStyle = false
     @State private var shared: SharedFile?
@@ -47,16 +50,27 @@ struct SongView: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ScrollViewFinder(scroller: scroller))
+            .background(SongScrollConnector(
+                scroller: scroller,
+                acceptsKeys: acceptsKeys,
+                pedalMapping: PedalMapping(encoded: pedalMapping),
+                onCommand: perform
+            ))
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasWords {
                 SongScrollBar(
                     scroller: scroller,
                     duration: Binding(get: { duration }, set: setDuration),
-                    onToggle: toggleScrolling
+                    onToggle: toggleScrolling,
+                    onHandsFree: toggleHandsFree
                 )
             }
+        }
+        .overlay(alignment: .topTrailing) { HandsFreeBadge() }
+        .onReceive(handsFree.commands) { if acceptsKeys { perform($0) } }
+        .sheet(isPresented: $settingUpHandsFree) {
+            HandsFreeSetupView { isLearned in if isLearned { handsFree.start() } }
         }
         .navigationTitle(song.title)
         // A large title would change height, and with it the speed, while scrolling.
@@ -70,9 +84,10 @@ struct SongView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             scroller.stop()
+            handsFree.stop()
         }
-        .onChange(of: isEditing || showingChords || shared != nil) { _, isCovered in
-            if isCovered { scroller.stop() }
+        .onChange(of: acceptsKeys) { _, acceptsKeys in
+            if !acceptsKeys { scroller.stop() }
         }
     }
 
@@ -113,6 +128,24 @@ struct SongView: View {
             } label: { Label("Share", systemImage: "square.and.arrow.up") }
             Button { isEditing = true } label: { Label("Edit song", systemImage: "square.and.pencil") }
         }
+    }
+
+    /// False while a window is open over the song.
+    private var acceptsKeys: Bool {
+        !isEditing && !showingChords && !showingStyle && !settingUpHandsFree && shared == nil && library.notice == nil
+    }
+
+    /// Pedals and head movements. A song has no neighbours to move to.
+    private func perform(_ command: ReaderCommand) {
+        switch command {
+        case .nextPage: scroller.turn(forward: true)
+        case .previousPage: scroller.turn(forward: false)
+        case .nextScore, .previousScore: break
+        }
+    }
+
+    private func toggleHandsFree() {
+        if handsFree.isOn { handsFree.stop() } else if handsFree.gesture == nil { settingUpHandsFree = true } else { handsFree.start() }
     }
 
     private func toggleScrolling() {

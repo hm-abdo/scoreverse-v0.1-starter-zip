@@ -13,4 +13,13 @@ public enum AutoScroll {
         let step = (bottom - top) / duration * min(max(elapsed, 0), 0.5)
         return min(max(position, top) + step, bottom)
     }
+
+    /// The position one screen further or back. A fifth of the screen stays
+    /// visible, so the player does not lose the line.
+    public static func turned(
+        from position: Double, forward: Bool, top: Double, bottom: Double, visible: Double
+    ) -> Double {
+        guard bottom > top else { return position }
+        return min(max(position + (forward ? 0.8 : -0.8) * visible, top), bottom)
+    }
 }
