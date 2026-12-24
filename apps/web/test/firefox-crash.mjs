@@ -10,15 +10,20 @@ const remove = async page => {
 };
 const noWorker = page => page.addInitScript(() => { window.Worker = class { constructor() { throw new Error("no worker"); } }; });
 const noTerminate = page => page.addInitScript(() => { Worker.prototype.terminate = () => {}; });
+const stopOn = name => page => page.addInitScript(name => {
+  const all = new Set(), Original = Worker;
+  window.Worker = class extends Original { constructor(...a) { super(...a); all.add(this); } };
+  addEventListener(name, () => { for (const worker of all) worker.terminate(); });
+}, name);
+const act = async () => {};
 const variants = {
-  "during previews": { act: async () => {} },
-  "after previews": { act: previews },
-  "after previews +1s": { act: async p => { await previews(p); await p.waitForTimeout(1000); } },
-  "delete": { act: remove },
-  "previews, delete": { act: async p => { await previews(p); await remove(p); } },
-  "delete +1s": { act: async p => { await remove(p); await p.waitForTimeout(1000); } },
-  "delete, no worker": { before: noWorker, act: remove },
-  "delete, never terminated": { before: noTerminate, act: remove },
+  "nothing": { act },
+  "no worker": { before: noWorker, act },
+  "never terminated": { before: noTerminate, act },
+  "stop on beforeunload": { before: stopOn("beforeunload"), act },
+  "stop on pagehide": { before: stopOn("pagehide"), act },
+  "no preview saved": { before: page => page.addInitScript(() => { HTMLCanvasElement.prototype.toBlob = function (done) { setTimeout(() => done(null), 1e6); }; }), act },
+  "png preview": { before: page => page.addInitScript(() => { const o = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (done) { return o.call(this, done); }; }), act },
 };
 const browser = await firefox.launch();
 for (const [name, { before, act }] of Object.entries(variants)) {
