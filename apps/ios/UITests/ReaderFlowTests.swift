@@ -31,7 +31,11 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     private func waitForPage(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(button(containing: text).waitForExistence(timeout: 20), text, file: file, line: line)
+        guard !button(containing: text).waitForExistence(timeout: 20) else { return }
+        // Say what was there instead, so that a failure explains itself.
+        let shown = ["pageIndicator", "handsFreeBadge"].map { app.buttons[$0].firstMatch }.filter(\.exists)
+            .map { "\($0.label) \($0.value as? String ?? "")" }
+        XCTFail("\(text) did not appear; shown: \(shown)", file: file, line: line)
     }
 
     /// The list needs a moment to update, so an immediate check would be unreliable.

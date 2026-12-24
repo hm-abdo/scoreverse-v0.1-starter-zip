@@ -1,6 +1,7 @@
 import PDFKit
 import PencilKit
 import ScoreverseCore
+import Vision
 import XCTest
 @testable import SCOREVERSE
 
@@ -199,6 +200,36 @@ final class ScanProcessorTests: XCTestCase {
 
     override func tearDown() async throws {
         try FileManager.default.removeItem(at: url)
+    }
+
+    func testDiagnose() throws {
+        var lines: [String] = []
+        func look(_ name: String) throws {
+            let image = try ScanProcessor.image(at: url, maxSize: 1600)
+            let document = VNDetectDocumentSegmentationRequest(), rectangle = VNDetectRectanglesRequest()
+            rectangle.minimumSize = 0.4
+            rectangle.minimumAspectRatio = 0.4
+            rectangle.quadratureTolerance = 25
+            rectangle.maximumObservations = 5
+            var problems = ""
+            do { try VNImageRequestHandler(cgImage: image).perform([document]) } catch { problems += " document: \(error)" }
+            do { try VNImageRequestHandler(cgImage: image).perform([rectangle]) } catch { problems += " rectangle: \(error)" }
+            func text(_ found: VNRectangleObservation) -> String {
+                "\(found.confidence) " + [found.topLeft, found.topRight, found.bottomRight, found.bottomLeft]
+                    .map { String(format: "(%.3f %.3f)", $0.x, 1 - $0.y) }.joined()
+            }
+            lines.append("DIAG \(name) \(image.width)x\(image.height) doc \((document.results ?? []).map(text)) rect \((rectangle.results ?? []).map(text))\(problems)")
+        }
+        try look("first")
+        try look("second")
+        var page = ScanPage(photo: url)
+        page.corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
+        lines.append("DIAG app \(page.corners.points.map { String(format: "(%.3f %.3f)", $0.x, $0.y) })")
+        _ = try ScanProcessor.render(page)
+        try look("after render")
+        page.corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
+        lines.append("DIAG app again \(page.corners.points.map { String(format: "(%.3f %.3f)", $0.x, $0.y) })")
+        for line in lines { XCTFail(line) }
     }
 
     func testFindsThePaper() throws {

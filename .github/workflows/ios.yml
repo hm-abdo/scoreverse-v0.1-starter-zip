@@ -1,7 +1,7 @@
 name: iOS
 on:
   push:
-    branches: [main, v0.2, v0.3, v0.4, v0.5, v0.6, v0.7, v0.7.1, v0.10, v0.11]
+    branches: [main, v0.2, v0.3, v0.4, v0.5, v0.6, v0.7, v0.7.1, v0.10, v0.11, diagnose]
     paths-ignore: ["documentation/**", "**/*.md"]
   pull_request:
 
@@ -42,6 +42,7 @@ jobs:
           pick() { xcrun simctl list devices available | grep "$1" | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1; }
           xcodebuild test-without-building -project SCOREVERSE.xcodeproj -scheme SCOREVERSE \
             -derivedDataPath build -resultBundlePath build/result.xcresult \
+            -only-testing:SCOREVERSETests/ScanProcessorTests -only-testing:SCOREVERSEUITests/ReaderFlowTests/testHeadMovementsTurnPages -only-testing:SCOREVERSEUITests/ReaderFlowTests/testSetlistPlaysThroughWithKeyboard \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
             -destination "platform=iOS Simulator,id=$(pick iPad)" \
             -destination "platform=iOS Simulator,id=$(pick iPhone)"
