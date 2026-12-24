@@ -34,6 +34,17 @@ const shoot = async name => { if (shots) await page.screenshot({ path: `${shots}
 const add = files => page.setInputFiles("#files", files);
 const button = name => page.getByRole("button", { name, exact: true });
 const onPage = number => page.locator(`.pages[data-page="${number}"] canvas`).first().waitFor();
+/** Waits until the screen shows what is expected; then reports any difference. */
+async function shows(read, expected) {
+  let actual;
+  for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) {
+    actual = await read();
+    if (JSON.stringify(actual) === JSON.stringify(expected)) return;
+  }
+  assert.deepEqual(actual, expected);
+}
+const scoreCount = () => page.locator(".score").count();
+const titles = () => page.locator(".score strong").allTextContents();
 async function openBackup() {
   await add(backup);
   await page.waitForFunction(() => /^(Added|Everything)|: /.test(document.getElementById("message").textContent));
@@ -53,19 +64,19 @@ test("a backup opens, stays after a reload and is added only once", async () => 
   await page.waitForFunction(() => [...document.querySelectorAll(".sheet img")].every(i => i.src.startsWith("blob:")));
   await shoot("02-library");
   await page.reload();
-  assert.equal(await page.locator(".score").count(), 3);
+  await shows(scoreCount, 3);
   await add(backup);
   await page.getByText("Everything in this file is already here.").waitFor();
-  assert.equal(await page.locator(".score").count(), 3);
+  await shows(scoreCount, 3);
 });
 
 test("search, collections, details and deleting", async () => {
   await openBackup();
   await page.getByLabel("Search scores").fill("faure");
-  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["Après un rêve"]);
+  await shows(titles, ["Après un rêve"]);
   await page.getByLabel("Search scores").fill("");
   await page.getByLabel("Show").selectOption({ label: "Recital" });
-  assert.deepEqual(await page.locator(".score strong").allTextContents(), ["★ Prelude in C"]);
+  await shows(titles, ["★ Prelude in C"]);
   await page.getByLabel("Show").selectOption("all");
   await button("Options for Old waltz").click();
   await page.getByLabel("Title").fill("<b>New</b> waltz");
@@ -74,9 +85,9 @@ test("search, collections, details and deleting", async () => {
   await button("Options for <b>New</b> waltz").click();
   await button("Delete score").click();
   await button("Delete").click();
-  await page.waitForFunction(() => document.querySelectorAll(".score").length === 2);
+  await shows(scoreCount, 2);
   await page.reload();
-  assert.equal(await page.locator(".score").count(), 2);
+  await shows(scoreCount, 2);
 });
 
 test("pages turn with keys, clicks, numbers and bookmarks", async () => {
@@ -154,13 +165,13 @@ test("a song changes key, scrolls and is saved to a file", async () => {
   await page.getByRole("link", { name: "Songs" }).click();
   await page.getByRole("link", { name: /Amazing Grace/ }).click();
   const chords = () => page.locator(".piece b").allTextContents().then(all => all.filter(Boolean).slice(0, 3));
-  assert.deepEqual(await chords(), ["A", "A7", "D"]);
+  await shows(chords, ["A", "A7", "D"]);
   await shoot("06-song");
   await button("Lower key").click();
-  assert.deepEqual(await chords(), ["A♭", "A♭7", "D♭"]);
+  await shows(chords, ["A♭", "A♭7", "D♭"]);
   await page.waitForTimeout(200);
   await page.reload();
-  assert.deepEqual(await chords(), ["A♭", "A♭7", "D♭"]);
+  await shows(chords, ["A♭", "A♭7", "D♭"]);
   await button("Start scrolling").click();
   await page.waitForFunction(() => scrollY > 5);
   await button("Stop scrolling").click();
