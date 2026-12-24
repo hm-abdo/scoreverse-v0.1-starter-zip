@@ -106,7 +106,7 @@ async function pictureOf(score) {
   if (saved) return saved;
   const file = await store.readFile(score.file);
   if (!file) throw new Error("missing");
-  const pdf = await openPDF(file);
+  const pdf = await openPDF(file, { isPreview: true });
   try {
     const canvas = await drawPage(pdf, 0, { width: 180, height: 230 });
     const picture = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.85));

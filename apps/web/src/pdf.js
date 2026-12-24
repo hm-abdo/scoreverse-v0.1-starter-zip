@@ -6,6 +6,7 @@ import { bytes as embedded } from "embedded:pdf-data";
 let workerURL;
 const newWorker = () => new Worker(workerURL ??= URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
 const ports = new WeakMap();
+let previewWorker;
 
 /** Fonts and image decoders that PDF.js would otherwise download. */
 class EmbeddedData {
@@ -17,11 +18,14 @@ class EmbeddedData {
 }
 
 /**
- * Every PDF gets a worker of its own. In a shared one, closing a PDF while its image decoder is
- * still loading leaves the next PDF waiting for that decoder forever.
+ * A PDF gets a worker of its own. In a shared one, closing a PDF while its image decoder is still
+ * loading leaves the next PDF waiting for that decoder forever. Previews are drawn to the end, one after
+ * another, so they can share one; that is faster, and Firefox can crash when a page is left while a
+ * worker starts.
  */
-export async function openPDF(blob) {
-  const port = newWorker(), worker = new pdfjs.PDFWorker({ port });
+export async function openPDF(blob, { isPreview = false } = {}) {
+  const port = isPreview ? null : newWorker();
+  const worker = isPreview ? (previewWorker ??= new pdfjs.PDFWorker({ port: newWorker() })) : new pdfjs.PDFWorker({ port });
   const task = pdfjs.getDocument({
     data: new Uint8Array(await blob.arrayBuffer()),
     worker,
@@ -36,14 +40,14 @@ export async function openPDF(blob) {
     ports.set(pdf, port);
     return pdf;
   } catch (error) {
-    port.terminate();
+    port?.terminate();
     if (task.destroyed || error?.name === "PasswordException") throw new Error("The PDF is protected by a password.");
     throw new Error("The PDF is damaged or is not a PDF.");
   }
 }
 
 export function closePDF(pdf) {
-  const stop = () => ports.get(pdf).terminate();
+  const stop = () => ports.get(pdf)?.terminate();
   // Firefox can crash when a worker is stopped in the middle of its work, so let it finish; but not forever.
   const limit = setTimeout(stop, 5000);
   pdf.loadingTask.destroy().catch(() => {}).finally(() => { clearTimeout(limit); stop(); });

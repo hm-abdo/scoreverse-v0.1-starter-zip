@@ -16,17 +16,16 @@ const stopOn = name => page => page.addInitScript(name => {
   addEventListener(name, () => { for (const worker of all) worker.terminate(); });
 }, name);
 const act = async () => {};
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+const server = createServer((_, r) => { r.setHeader("content-type", "text/html"); r.end(readFileSync(new URL(app))); }).listen(8123);
+const late = ms => async p => p.waitForTimeout(ms);
 const variants = {
-  "nothing": { act },
-  "no worker": { before: noWorker, act },
-  "never terminated": { before: noTerminate, act },
-  "stop on beforeunload": { before: stopOn("beforeunload"), act },
-  "stop on pagehide": { before: stopOn("pagehide"), act },
-  "no preview saved": { before: page => page.addInitScript(() => { HTMLCanvasElement.prototype.toBlob = function (done) { setTimeout(() => done(null), 1e6); }; }), act },
-  "png preview": { before: page => page.addInitScript(() => { const o = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (done) { return o.call(this, done); }; }), act },
+  "disk, at once": { act }, "disk, 150 ms": { act: late(150) }, "disk, 400 ms": { act: late(400) },
+  "server, at once": { act, url: "http://localhost:8123/" }, "server, 150 ms": { act: late(150), url: "http://localhost:8123/" },
 };
 const browser = await firefox.launch();
-for (const [name, { before, act }] of Object.entries(variants)) {
+for (const [name, { before, act, url = app }] of Object.entries(variants)) {
   const found = {};
   for (let i = 0; i < 12; i++) {
     const context = await browser.newContext(), page = await context.newPage();
@@ -34,7 +33,7 @@ for (const [name, { before, act }] of Object.entries(variants)) {
     let result = "fine";
     try {
       await before?.(page);
-      await page.goto(app);
+      await page.goto(url);
       await page.setInputFiles("#files", backup);
       await page.locator(".score").first().waitFor();
       await act(page);
@@ -47,3 +46,4 @@ for (const [name, { before, act }] of Object.entries(variants)) {
   console.log("RESULT", name, JSON.stringify(found));
 }
 await browser.close();
+server.close();
