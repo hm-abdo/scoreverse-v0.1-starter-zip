@@ -23,12 +23,36 @@ async function run(mode, work) {
 }
 
 export const loadLibrary = () => run("readonly", store => store("state").get("library"));
-export const readFile = path => run("readonly", store => store("files").get(path));
+export async function readFile(path) {
+  const bytes = await run("readonly", store => store("files").get(path));
+  return bytes && new Blob([bytes]);
+}
 
-/** Saves the library together with new files and removals: either everything is kept or nothing. */
-export const save = (library, { files = [], remove = [] } = {}) => run("readwrite", store => {
-  for (const [path, blob] of files) store("files").put(blob, path);
-  for (const path of remove) store("files").delete(path);
-  store("state").put(library, "library");
-});
-export const saveFile = (path, blob) => run("readwrite", store => store("files").put(blob, path));
+/** Stored as plain bytes: not every browser can store a part of another file. */
+export async function saveFile(path, blob) {
+  const bytes = await blob.arrayBuffer();
+  await run("readwrite", store => store("files").put(bytes, path));
+}
+
+const removeFiles = paths => run("readwrite", store => { for (const path of paths) store("files").delete(path); });
+
+/**
+ * Saves the library together with new files and removals. Files are written one at a time, to need little
+ * memory, and before the library, which therefore never mentions a file that is not there.
+ */
+export async function save(library, { files = [], remove = [] } = {}) {
+  const written = [];
+  try {
+    for (const [path, blob] of files) {
+      written.push(path);
+      await saveFile(path, blob);
+    }
+    await run("readwrite", store => {
+      for (const path of remove) store("files").delete(path);
+      store("state").put(library, "library");
+    });
+  } catch (error) {
+    await removeFiles(written).catch(() => {});
+    throw error;
+  }
+}

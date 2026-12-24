@@ -36,7 +36,8 @@ const button = name => page.getByRole("button", { name, exact: true });
 const onPage = number => page.locator(`.pages[data-page="${number}"] canvas`).first().waitFor();
 async function openBackup() {
   await add(backup);
-  await page.getByText("Added 3 scores, 1 song, 1 setlist.").waitFor();
+  await page.waitForFunction(() => /^(Added|Everything)|: /.test(document.getElementById("message").textContent));
+  assert.equal(await page.locator("#message").textContent(), "Added 3 scores, 1 song, 1 setlist.");
 }
 /** How much of the drawn page is dark: a blank page means that its picture was not decoded. */
 const darkness = () => page.locator(".pages canvas").first().evaluate(canvas => {
