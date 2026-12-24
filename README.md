@@ -2,8 +2,9 @@
 
 *Your Music. Your Scores. Your Performance. One Intelligent Space.*
 
-An independent, offline-first sheet-music app for iPad. Current version: **0.1.0**
-(import PDFs, read them, annotate each page, find everything again after a relaunch).
+An independent, offline-first sheet-music app for iPad and iPhone: PDF scores with Apple Pencil
+notes, setlists, page-turn pedals, songs with chords, recording and playing along, a paper scanner,
+metronome, tuner and backup.
 
 See [documentation/STATUS.md](documentation/STATUS.md) for what is implemented, tested
 and planned, [documentation/ARCHITECTURE.md](documentation/ARCHITECTURE.md) for how it is built, and
@@ -38,7 +39,8 @@ You need a Mac with a current version of Xcode, Apple's free app for building iP
 Run `xcodegen generate` again whenever source files are added, moved or removed.
 
 **On a real iPad:** connect it, choose the *SCOREVERSE* target → *Signing & Capabilities*,
-tick *Automatically manage signing* and pick your Apple ID as the team. If Xcode says the
+tick *Automatically manage signing* and pick your Apple ID as the team. A free Apple ID is
+enough; the app then runs for 7 days, and pressing ⌘R again renews it. Deleting the app deletes your scores. If Xcode says the
 bundle identifier is taken, change `com.scoreverse.ios` in `project.yml` to one of your own
 and generate again.
 

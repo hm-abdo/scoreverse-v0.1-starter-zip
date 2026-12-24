@@ -38,6 +38,19 @@ public struct PageCorners: Equatable, Hashable, Sendable {
         if moved.isUsable { self = moved }
     }
 
+    /// False for shapes no sheet of paper has, even photographed at an angle, such
+    /// as a wide strip. Page detection sometimes reports those with great confidence.
+    public func couldBeSheet(photoWidth: Int, photoHeight: Int) -> Bool {
+        func length(_ a: Point, _ b: Point) -> Double {
+            let (x, y) = ((a.x - b.x) * Double(photoWidth), (a.y - b.y) * Double(photoHeight))
+            return (x * x + y * y).squareRoot()
+        }
+        let across = length(points[0], points[1]) + length(points[3], points[2])
+        let down = length(points[0], points[3]) + length(points[1], points[2])
+        // Sheet music is up to about 1.5 times as long as wide; the angle can add to that.
+        return min(across, down) > 0 && max(across, down) / min(across, down) < 2.4
+    }
+
     /// Slightly smaller, so that no line of the table remains along the edges.
     public func inset(by part: Double) -> PageCorners {
         let center = Point(x: points.map(\.x).reduce(0, +) / 4, y: points.map(\.y).reduce(0, +) / 4)

@@ -12,10 +12,10 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core and UI tests passed on both |
 | **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core, simulator and UI tests passed on both |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core, simulator and UI tests passed on both. Recording itself: not tested, needs a microphone |
-| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core, simulator and UI tests passed on both. Camera: not tested |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. Page detection picked a wrong area from the second photo on; corrected, not run yet. Camera: not tested |
 | **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
-| **V0.7.1** songs that scroll by themselves, several scores in tabs, cleaner scan edges | Yes | Core tests passed. Screens: not compiled yet |
-| **V0.10** hands-free page turns by moving the head | Yes | Core tests passed, with simulated movements. Screens: not compiled yet. Camera and real playing: not tested |
+| **V0.7.1** songs that scroll by themselves, several scores in tabs, cleaner scan edges | Yes | Core and UI tests passed on both |
+| **V0.10** hands-free page turns by moving the head | Yes | Core and UI tests passed on both with a simulated head, but failed once on a slow test machine. Camera and real playing: not tested |
 | **V0.11** pedals and head movements in songs, app icon | Yes | Core tests passed. Screens: not compiled yet |
 | Accounts and sync | No: needs a choice of online service | – |
 

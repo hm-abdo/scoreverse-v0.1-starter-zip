@@ -50,14 +50,21 @@ enum ScanProcessor {
         let handler = VNImageRequestHandler(cgImage: image)
         let document = VNDetectDocumentSegmentationRequest()
         try? handler.perform([document])
-        if let found = document.results?.first, found.confidence > 0.6, let corners = PageCorners(found) { return corners.inset(by: 0.015) }
+        if let found = document.results?.first, found.confidence > 0.6, let corners = sheet(found, in: image) { return corners }
 
         let rectangles = VNDetectRectanglesRequest()
         rectangles.minimumSize = 0.4
         rectangles.minimumAspectRatio = 0.4
         rectangles.quadratureTolerance = 25
+        rectangles.maximumObservations = 5
         try? handler.perform([rectangles])
-        return rectangles.results?.first.flatMap { PageCorners($0) }?.inset(by: 0.015) ?? .full
+        return rectangles.results?.lazy.compactMap { sheet($0, in: image) }.first ?? .full
+    }
+
+    private static func sheet(_ found: VNRectangleObservation, in image: CGImage) -> PageCorners? {
+        guard let corners = PageCorners(found),
+              corners.couldBeSheet(photoWidth: image.width, photoHeight: image.height) else { return nil }
+        return corners.inset(by: 0.015)
     }
 
     static func render(_ page: ScanPage, maxSize: Int = fullSize) throws -> CGImage {

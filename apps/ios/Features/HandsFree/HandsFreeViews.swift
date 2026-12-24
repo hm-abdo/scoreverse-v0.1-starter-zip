@@ -133,6 +133,7 @@ struct HandsFreeBadge: View {
             .foregroundStyle(handsFree.status == .watching ? Color.green : Color.primary)
             .accessibilityLabel(isActive ? "Pause hands-free" : "Resume hands-free")
             .accessibilityValue(text)
+            .accessibilityIdentifier("handsFreeBadge")
             .padding()
         }
     }

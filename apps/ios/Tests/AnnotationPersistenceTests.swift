@@ -202,10 +202,13 @@ final class ScanProcessorTests: XCTestCase {
     }
 
     func testFindsThePaper() throws {
-        let corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
-        for (found, expected) in zip(corners.points, DemoLibrary.photoCorners) {
-            XCTAssertEqual(found.x, expected.x, accuracy: 0.03)
-            XCTAssertEqual(found.y, expected.y, accuracy: 0.03)
+        // Apple's detection can answer differently from the second photo on.
+        for attempt in 1...3 {
+            let corners = ScanProcessor.corners(in: try ScanProcessor.image(at: url, maxSize: 1600))
+            for (found, expected) in zip(corners.points, DemoLibrary.photoCorners) {
+                XCTAssertEqual(found.x, expected.x, accuracy: 0.03, "Attempt \(attempt)")
+                XCTAssertEqual(found.y, expected.y, accuracy: 0.03, "Attempt \(attempt)")
+            }
         }
     }
 

@@ -1092,6 +1092,21 @@ final class ScanningTests: TemporaryFolderTestCase {
         XCTAssertEqual(pixels.filter { $0 < 250 }.count, 0)
     }
 
+    func testShapesThatCannotBeASheet() throws {
+        func corners(_ p: [(Double, Double)]) throws -> PageCorners {
+            let p = p.map { PageCorners.Point(x: $0.0, y: $0.1) }
+            return try XCTUnwrap(PageCorners(topLeft: p[0], topRight: p[1], bottomRight: p[2], bottomLeft: p[3]))
+        }
+        // Both as reported by Apple's page detection for the same photo.
+        let strip = try corners([(0.007, 0.746), (1, 0.75), (1, 0.996), (0.014, 0.996)])
+        XCTAssertFalse(strip.couldBeSheet(photoWidth: 1_200, photoHeight: 1_600))
+        let page = try corners([(0.157, 0.101), (0.860, 0.151), (0.930, 0.913), (0.077, 0.882)])
+        XCTAssertTrue(page.couldBeSheet(photoWidth: 1_200, photoHeight: 1_600))
+        // A page lying sideways, and one seen from a low angle.
+        XCTAssertTrue(PageCorners.full.couldBeSheet(photoWidth: 1_600, photoHeight: 1_100))
+        XCTAssertTrue(try corners([(0.3, 0.3), (0.7, 0.3), (0.95, 0.7), (0.05, 0.7)]).couldBeSheet(photoWidth: 1_600, photoHeight: 1_200))
+    }
+
     func testShadowNextToTheTableLeavesNoGrayStreak() {
         // The shadow gets darker towards the right, where a strip of table shows.
         let (width, height) = (1_200, 1_600)
