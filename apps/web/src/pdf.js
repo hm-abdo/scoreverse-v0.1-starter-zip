@@ -43,8 +43,10 @@ export async function openPDF(blob) {
 }
 
 export function closePDF(pdf) {
-  pdf.loadingTask.destroy().catch(() => {});
-  ports.get(pdf).terminate();
+  const stop = () => ports.get(pdf).terminate();
+  // Firefox can crash when a worker is stopped in the middle of its work, so let it finish; but not forever.
+  const limit = setTimeout(stop, 5000);
+  pdf.loadingTask.destroy().catch(() => {}).finally(() => { clearTimeout(limit); stop(); });
 }
 
 /** Draws a page to fit the given size in screen points; gives the canvas. */

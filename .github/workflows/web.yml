@@ -31,6 +31,12 @@ jobs:
       - run: npm run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
+      - name: Repeat (temporary)
+        if: always() && matrix.browser == 'firefox'
+        run: |
+          for i in $(seq 15); do node --test --test-name-pattern="search, coll" test/browser.test.mjs | grep -E "^(not )?ok|crashed|error:"; done
+        env:
+          BROWSER: firefox
       - uses: actions/upload-artifact@v4
         if: matrix.browser == 'chromium'
         with:
