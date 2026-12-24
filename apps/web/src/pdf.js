@@ -1,0 +1,54 @@
+// PDF.js, set up to work from a single file without any network.
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.min.mjs";
+import workerSource from "embedded:pdf-worker";
+import { bytes as embedded } from "embedded:pdf-data";
+
+let worker;
+const getWorker = () => worker ??= new pdfjs.PDFWorker({
+  port: new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }))),
+});
+
+/** Fonts and image decoders that PDF.js would otherwise download. */
+class EmbeddedData {
+  async fetch({ filename }) {
+    const bytes = embedded(filename);
+    if (!bytes) throw new Error(`Not included: ${filename}`);
+    return bytes;
+  }
+}
+
+export async function openPDF(blob) {
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await blob.arrayBuffer()),
+    worker: getWorker(),
+    BinaryDataFactory: EmbeddedData,
+    useWorkerFetch: false,
+    cMapUrl: "/", standardFontDataUrl: "/", wasmUrl: "/", iccUrl: "/",
+  });
+  // Without this, a password-protected file would wait forever.
+  task.onPassword = () => task.destroy();
+  try {
+    return await task.promise;
+  } catch (error) {
+    if (task.destroyed || error?.name === "PasswordException") throw new Error("The PDF is protected by a password.");
+    throw new Error("The PDF is damaged or is not a PDF.");
+  }
+}
+
+/** Draws a page to fit the given size in screen points; gives the canvas. */
+export async function drawPage(pdf, index, { width, height = Infinity }) {
+  const page = await pdf.getPage(index + 1);
+  const natural = page.getViewport({ scale: 1 });
+  const fit = Math.min(width / natural.width, height / natural.height);
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  // Browsers refuse very large canvases.
+  const limit = Math.sqrt(16e6 / (natural.width * natural.height));
+  const viewport = page.getViewport({ scale: Math.min(fit * ratio, limit) });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  canvas.style.width = `${Math.floor(natural.width * fit)}px`;
+  canvas.style.height = `${Math.floor(natural.height * fit)}px`;
+  await page.render({ canvas, viewport }).promise;
+  return canvas;
+}

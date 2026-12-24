@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may not contact any server: scores stay on this computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src blob: data:; form-action 'none'; base-uri 'none'">
+<title>SCOREVERSE</title>
+<link rel="icon" href="%ICON%">
+<style>%STYLE%</style>
+</head>
+<body>
+<header id="bar">
+  <a class="brand" href="#library"><img src="%ICON%" alt="" width="32" height="32"><span>SCOREVERSE</span></a>
+  <nav aria-label="Main">
+    <a href="#library">Library</a>
+    <a href="#setlists">Setlists</a>
+    <a href="#songs">Songs</a>
+  </nav>
+  <button id="add" class="primary" type="button">Add files</button>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="message" role="status" aria-live="polite"></div>
+<input id="files" type="file" multiple hidden aria-label="Files to add" accept=".pdf,.scoreversebackup,.cho,.chopro,.chordpro,.crd,.pro,.txt">
+<noscript>SCOREVERSE needs JavaScript.</noscript>
+<script type="text/plain" id="licences">%LICENCES%</script>
+<script>%SCRIPT%</script>
+</body>
+</html>
