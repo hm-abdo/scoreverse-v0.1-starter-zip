@@ -12,12 +12,12 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.3** setlists, page-turn pedals, metronome, tuner | Yes | Core and UI tests passed on both |
 | **V0.4** songs: ChordPro editor, tap-to-place chords, transposition, diagrams, import, PDF | Yes | Core, simulator and UI tests passed on both |
 | **V0.5** recorder, audio and video player, speed, A-B loop, notes, automatic page turns, practice history | Yes | Core, simulator and UI tests passed on both. Recording itself: not tested, needs a microphone |
-| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. Page detection picked a wrong area from the second photo on; corrected, not run yet. Camera: not tested |
+| **V0.6** scanner: camera or photos, corner correction, shadow removal, save as PDF | Yes | Core and UI tests passed on both. Camera: not tested |
 | **V0.7** backup and restore in one file | Yes | Core and simulator tests passed on both. The screens for choosing a file are Apple’s and were not tested |
 | **V0.7.1** songs that scroll by themselves, several scores in tabs, cleaner scan edges | Yes | Core and UI tests passed on both |
-| **V0.10** hands-free page turns by moving the head | Yes | Core and UI tests passed on both with a simulated head, but failed once on a slow test machine. Camera and real playing: not tested |
-| **V0.11** pedals and head movements in songs, app icon | Yes | Core tests passed. Screens: not compiled yet |
-| **V0.8** web version in one file: iPad backups, PDFs, setlists, songs with chords | Yes | Rules compared with the iPad app's own output: passed. Browser tests passed in Chromium; Firefox and Safari's engine: not run yet |
+| **V0.10** hands-free page turns by moving the head | Yes | Core and UI tests passed on both with a simulated head. Camera and real playing: not tested |
+| **V0.11** pedals and head movements in songs, app icon | Yes | Core and UI tests passed on both |
+| **V0.8** web version in one file: iPad backups, PDFs, setlists, songs with chords | Yes | Rules compared with the iPad app's own output: passed. Browser tests passed in Chromium, Firefox and Safari's engine. A backup from a real iPad: not tried |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
@@ -56,6 +56,7 @@ iPhone simulator; results are on the repository's Actions page.
 - The web version does not show pen notes: Apple keeps that format to itself. It says which pages have some.
 - The web version does not play recordings, scan, or send changes back to the iPad. Opening a newer backup adds
   new items but does not change ones already there.
+- Firefox itself can crash if the web version is reloaded in the instant its library appears. Saved music stays.
 - Clearing the browser's data also deletes the music kept there.
 
 ## Next

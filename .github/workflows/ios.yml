@@ -2,7 +2,7 @@ name: iOS
 on:
   push:
     branches: [main, v0.2, v0.3, v0.4, v0.5, v0.6, v0.7, v0.7.1, v0.10, v0.11]
-    paths-ignore: ["documentation/**", "**/*.md"]
+    paths-ignore: ["documentation/**", "**/*.md", "apps/web/**", ".github/workflows/web.yml"]
   pull_request:
 
 permissions:
