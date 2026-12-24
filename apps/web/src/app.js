@@ -2,7 +2,7 @@ import initSqlJs from "sql.js";
 import sqliteBinary from "embedded:sqlite";
 import { emptyLibrary, merge, readBackup } from "./backup.js";
 import { findScores, findSongs } from "./library.js";
-import { drawPage, openPDF } from "./pdf.js";
+import { closePDF, drawPage, openPDF } from "./pdf.js";
 import { showReader } from "./reader.js";
 import { importSong, readSong, setValue } from "./songs.js";
 import { showSong } from "./song.js";
@@ -79,7 +79,7 @@ async function addPDF(file) {
     id, title: nameOf(file), composer: "", arranger: "", instrument: "", key: "", difficulty: null, favorite: false,
     file: `${id}.pdf`, added: Date.now() / 1000, pages: pdf.numPages,
   };
-  pdf.loadingTask.destroy();
+  closePDF(pdf);
   if (!await change(next => next.scores.push(score), { files: [[score.file, file]] })) throw new Error("It was not saved.");
 }
 
@@ -113,7 +113,7 @@ async function pictureOf(score) {
     await store.saveFile(`preview/${score.id}`, picture);
     return picture;
   } finally {
-    pdf.loadingTask.destroy();
+    closePDF(pdf);
   }
 }
 

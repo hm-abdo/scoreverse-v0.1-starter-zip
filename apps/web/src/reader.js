@@ -1,5 +1,5 @@
 // Shows scores page by page. Keys, pedals, clicks and buttons all end up in `turn`.
-import { drawPage, openPDF } from "./pdf.js";
+import { closePDF, drawPage, openPDF } from "./pdf.js";
 import { h, say } from "./ui.js";
 
 const settings = { spread: false, wide: false };
@@ -60,7 +60,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
       const file = await readFile(score.file);
       if (!file) throw new Error("The PDF is missing in this browser. Delete the score and add it again.");
       const opened = await openPDF(file);
-      if (mine !== latest || !isOpen) return void opened.loadingTask.destroy();
+      if (mine !== latest || !isOpen) return closePDF(opened);
       pdf = opened;
       page = atEnd ? lastStart() : 0;
       await draw();
@@ -70,7 +70,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
   }
 
   function close() {
-    pdf?.loadingTask.destroy();
+    if (pdf) closePDF(pdf);
     pdf = null;
     drawn.clear();
   }

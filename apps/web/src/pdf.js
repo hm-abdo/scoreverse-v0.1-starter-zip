@@ -3,10 +3,9 @@ import * as pdfjs from "pdfjs-dist/legacy/build/pdf.min.mjs";
 import workerSource from "embedded:pdf-worker";
 import { bytes as embedded } from "embedded:pdf-data";
 
-let worker;
-const getWorker = () => worker ??= new pdfjs.PDFWorker({
-  port: new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }))),
-});
+let workerURL;
+const newWorker = () => new Worker(workerURL ??= URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+const ports = new WeakMap();
 
 /** Fonts and image decoders that PDF.js would otherwise download. */
 class EmbeddedData {
@@ -17,10 +16,15 @@ class EmbeddedData {
   }
 }
 
+/**
+ * Every PDF gets a worker of its own. In a shared one, closing a PDF while its image decoder is
+ * still loading leaves the next PDF waiting for that decoder forever.
+ */
 export async function openPDF(blob) {
+  const port = newWorker(), worker = new pdfjs.PDFWorker({ port });
   const task = pdfjs.getDocument({
     data: new Uint8Array(await blob.arrayBuffer()),
-    worker: getWorker(),
+    worker,
     BinaryDataFactory: EmbeddedData,
     useWorkerFetch: false,
     cMapUrl: "/", standardFontDataUrl: "/", wasmUrl: "/", iccUrl: "/",
@@ -28,11 +32,19 @@ export async function openPDF(blob) {
   // Without this, a password-protected file would wait forever.
   task.onPassword = () => task.destroy();
   try {
-    return await task.promise;
+    const pdf = await task.promise;
+    ports.set(pdf, port);
+    return pdf;
   } catch (error) {
+    port.terminate();
     if (task.destroyed || error?.name === "PasswordException") throw new Error("The PDF is protected by a password.");
     throw new Error("The PDF is damaged or is not a PDF.");
   }
+}
+
+export function closePDF(pdf) {
+  pdf.loadingTask.destroy().catch(() => {});
+  ports.get(pdf).terminate();
 }
 
 /** Draws a page to fit the given size in screen points; gives the canvas. */

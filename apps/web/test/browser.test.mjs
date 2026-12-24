@@ -177,7 +177,8 @@ test("a song changes key, scrolls and is saved to a file", async () => {
   await button("Stop scrolling").click();
   const saving = page.waitForEvent("download");
   await button("Save file").click();
-  assert.equal((await saving).suggestedFilename(), "Amazing Grace.cho");
+  // WebKit on Linux replaces the space.
+  assert.match((await saving).suggestedFilename(), /^Amazing[ _]Grace\.cho$/);
 });
 
 test("bad files are explained and nothing is added", async () => {
