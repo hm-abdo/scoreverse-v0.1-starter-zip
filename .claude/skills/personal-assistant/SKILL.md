@@ -42,7 +42,8 @@ These apply to every workflow below.
 
 ### Daily brief
 
-1. Read today's and tomorrow's events. Note overlaps and tight gaps.
+1. Read today's and tomorrow's events. Note overlaps, tight gaps and likely duplicates.
+   Then look two weeks ahead for exams, trips and deadlines that need preparation now.
 2. Search recent mail: unread and important messages since yesterday, or since
    Friday on a Monday. Open the thread before judging it; the subject alone misleads.
 3. Report in this shape, leaving out empty sections:
