@@ -65,3 +65,14 @@ dialog::backdrop { background: rgb(5 10 19 / 0.72); }
   html { color-scheme: light; background: #fff; color: #111; --color-ink: #111; --color-soft: #444; --color-panel: #fff; --color-navy: #fff; --color-raised: #eee; --color-line: #bbb; --color-edge: #888; }
   .no-print { display: none !important; }
 }
+
+/* Connection points of the automation editor: small to see, large to grab. */
+.react-flow__handle { width: 11px; height: 11px; border: 2px solid var(--color-panel); background: var(--color-edge); }
+.react-flow__handle::after { content: ""; position: absolute; inset: -10px; }
+.react-flow__handle:hover, .react-flow__handle.connectingto { background: var(--color-emerald); }
+.react-flow {
+  --xy-background-color: var(--color-navy); --xy-attribution-background-color: transparent;
+  --xy-controls-button-background-color: var(--color-panel); --xy-controls-button-background-color-hover: var(--color-raised);
+  --xy-controls-button-color: var(--color-ink); --xy-controls-button-color-hover: var(--color-ink); --xy-controls-button-border-color: var(--color-line);
+}
+.react-flow__attribution a { color: var(--color-soft); }

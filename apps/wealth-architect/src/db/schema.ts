@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Graph, StepLog } from "../lib/automation";
 
 const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
   dataType: () => "bytea",
@@ -313,3 +315,43 @@ export const mentorMessages = table("mentor_messages", {
   content: text("content").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (t) => [index("mentor_messages_thread").on(t.threadId, t.createdAt)]);
+
+/* ── Automations ──────────────────────────────────────────── */
+export const automations = table("automations", {
+  id: id(),
+  userId: userId(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(false),
+  graph: jsonb("graph").$type<Graph>().notNull(),
+  /** Secret part of the web address that starts this automation. */
+  token: text("token").notNull().unique().$defaultFn(() => randomBytes(24).toString("base64url")),
+  dailyLimit: integer("daily_limit").notNull().default(200),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("automations_user").on(t.userId), index("automations_due").on(t.nextRunAt)]);
+
+export const RUN_STATUSES = ["queued", "running", "success", "failed"] as const;
+export const automationRuns = table("automation_runs", {
+  id: id(),
+  userId: userId(),
+  automationId: uuid("automation_id").notNull().references(() => automations.id, { onDelete: "cascade" }),
+  status: text("status", { enum: RUN_STATUSES }).notNull().default("queued"),
+  source: text("source", { enum: ["manual", "webhook", "schedule"] }).notNull(),
+  input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+  steps: jsonb("steps").$type<StepLog[]>().notNull().default([]),
+  error: text("error"),
+  createdAt: createdAt(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => [index("automation_runs_recent").on(t.automationId, t.createdAt), index("automation_runs_status").on(t.status)]);
+
+/** Keys for outside services. The value is encrypted and only ever sent to the one host it belongs to. */
+export const automationSecrets = table("automation_secrets", {
+  id: id(),
+  userId: userId(),
+  name: text("name").notNull(),
+  host: text("host").notNull(),
+  value: text("value").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("automation_secret_name").on(t.userId, t.name)]);

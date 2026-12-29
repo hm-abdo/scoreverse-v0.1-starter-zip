@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, BriefcaseBusiness, ChartCandlestick, FolderKanban, Gauge, LayoutDashboard, MapPinned, Menu, MessagesSquare, Search, Settings, Wallet, X } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, ChartCandlestick, FolderKanban, Gauge, LayoutDashboard, MapPinned, Menu, MessagesSquare, Search, Settings, Wallet, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/mentor", label: "Mentor", icon: MessagesSquare },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/business", label: "Business lab", icon: BriefcaseBusiness },
+  { href: "/automations", label: "Automations", icon: Workflow },
   { href: "/invest", label: "Investments", icon: ChartCandlestick },
   { href: "/finance", label: "Finances", icon: Wallet },
   { href: "/performance", label: "Performance", icon: Gauge },

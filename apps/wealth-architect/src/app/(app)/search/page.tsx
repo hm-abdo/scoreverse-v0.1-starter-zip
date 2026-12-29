@@ -18,7 +18,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const groups: { title: string; items: { href: string; title: string; detail: string }[] }[] = [];
   if (q) {
-    const [projects, ventures, docs, assets, journal, tasks, tx, notes] = await Promise.all([
+    const [projects, ventures, docs, assets, journal, tasks, tx, notes, flows] = await Promise.all([
       db.select().from(s.projects).where(and(eq(s.projects.userId, user.id), or(ilike(s.projects.title, like), ilike(s.projects.objective, like), ilike(s.projects.notes, like), ilike(s.projects.results, like)))).limit(LIMIT),
       db.select().from(s.ventures).where(and(eq(s.ventures.userId, user.id), or(ilike(s.ventures.name, like), ilike(s.ventures.summary, like)))).limit(LIMIT),
       db.select().from(s.ventureDocs).where(and(eq(s.ventureDocs.userId, user.id), ilike(s.ventureDocs.title, like))).limit(LIMIT),
@@ -27,6 +27,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       db.select().from(s.tasks).where(and(eq(s.tasks.userId, user.id), ilike(s.tasks.title, like))).limit(LIMIT),
       db.select().from(s.transactions).where(and(eq(s.transactions.userId, user.id), or(ilike(s.transactions.description, like), ilike(s.transactions.category, like)))).orderBy(desc(s.transactions.date)).limit(LIMIT),
       db.select().from(s.lessonProgress).where(and(eq(s.lessonProgress.userId, user.id), or(ilike(s.lessonProgress.notes, like), ilike(s.lessonProgress.exercise, like)))).limit(LIMIT),
+      db.select({ id: s.automations.id, name: s.automations.name, enabled: s.automations.enabled }).from(s.automations).where(and(eq(s.automations.userId, user.id), or(ilike(s.automations.name, like), ilike(s.automations.description, like)))).limit(LIMIT),
     ]);
     const lower = q.toLowerCase();
     const noted = new Set(notes.map((n) => n.lessonId));
@@ -36,6 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       { title: "Lessons", items: lessons.map((l) => ({ href: `/learn/lesson/${l.lesson.id}`, title: l.lesson.title, detail: noted.has(l.lesson.id) ? "Found in your notes" : l.module.title })) },
       { title: "Projects", items: projects.map((p) => ({ href: `/projects/${p.id}`, title: p.title, detail: p.status })) },
       { title: "Businesses", items: [...ventures.map((v) => ({ href: `/business/${v.id}`, title: v.name, detail: v.model })), ...docs.map((d) => ({ href: `/business/${d.ventureId}?tool=${d.kind}`, title: d.title, detail: "Business document" }))] },
+      { title: "Automations", items: flows.map((a) => ({ href: `/automations/${a.id}`, title: a.name, detail: a.enabled ? "On" : "Off" })) },
       { title: "Watchlists", items: assets.map((a) => ({ href: `/invest/${a.market}/${encodeURIComponent(a.symbol)}`, title: `${a.symbol}, ${a.name}`, detail: a.market === "bvc" ? "Casablanca" : "Crypto" })) },
       { title: "Journal", items: journal.map((j) => ({ href: `/invest/${j.market}?view=journal`, title: j.title, detail: date(j.date) })) },
       { title: "Tasks", items: tasks.map((t) => ({ href: t.projectId ? `/projects/${t.projectId}` : "/", title: t.title, detail: t.doneOn ? "Done" : t.due ? `Due ${date(t.due)}` : "Open" })) },
@@ -45,7 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const found = groups.filter((g) => g.items.length);
   return (
     <>
-      <PageHeader title="Search" intro="Lessons, notes, projects, businesses, watchlists, journal, tasks and financial entries." />
+      <PageHeader title="Search" intro="Lessons, notes, projects, businesses, automations, watchlists, journal, tasks and financial entries." />
       <form role="search" className="mb-6 flex max-w-2xl gap-2"><label className="sr-only" htmlFor="q">Search for</label><input id="q" name="q" type="search" autoFocus defaultValue={q} className="field" /><button className="btn btn-main">Search</button></form>
       {q && !found.length && <Empty>Nothing found for “{q}”.</Empty>}
       <div className="grid gap-5 lg:grid-cols-2">

@@ -12,6 +12,7 @@ A private web app to learn five capabilities, run projects and businesses, pract
 | Mentor | Recommended next lesson, knowledge gaps and weekly plan without AI; conversations with an Anthropic API key |
 | Projects | Objectives, deadlines, tasks, notes, files, results and profit per hour |
 | Business lab | Idea generator, niches, competitors, personas, canvas, marketing, projections, pricing, funnels, results |
+| Automations | Visual editor that connects steps, runs them by hand, by web request or on a schedule, and records every run |
 | Investments | Casablanca and crypto, kept apart: watchlists, simulated portfolios, risk checks, journal, company ratios, dividends, strategy tests, regulation log |
 | Finances | Income, expenses, savings, assets, debts, net worth, targets, goals, CSV import and export |
 | Performance | Consistency, skills, revenue, simulated results and progress towards financial independence |
@@ -45,8 +46,24 @@ Copy `.env.example` to `.env.local`. Everything is optional for local use.
 | `INSECURE_COOKIES` | `true` only for plain `http` on your own network. |
 | `APP_TIMEZONE` | Decides what "today" is. Default `Africa/Casablanca`. |
 | `COINGECKO_API_KEY` | Optional demo key for downloading BTC and ETH prices. |
+| `ENCRYPTION_KEY` | Encrypts keys saved for automations. Required for them with `DATABASE_URL`; create one with `openssl rand -hex 32`. |
+| `SMTP_URL`, `MAIL_FROM` | Mail server and sender for automation emails. |
+| `CRON_SECRET` | Protects the address that starts scheduled automations on Vercel. |
+| `AUTOMATION_ALLOW_PRIVATE_HOSTS` | `true` lets automations call your own network. Leave empty on the internet. |
 
 All of these stay on the server. Never commit `.env.local` or give a variable the `NEXT_PUBLIC_` prefix.
+
+### Automations
+
+- **Starts:** by hand, a web request to a secret address, or a schedule.
+- **Steps:** ask AI, call a web service, send an email, create a task, read your records, yes or no, repeat for each, prepare values. Later steps use earlier results as `{{ai.score}}` or `{{trigger.body.name}}`.
+- **What leaves the app:** only what you put into an AI, email or web service step. *Read my records* can include this month's financial totals, so check where a later step sends them.
+- **Web request address:** anyone who knows it can start the automation, at your cost for AI and email. Each automation has a limit of runs per 24 hours, and you can create a new address at any time.
+- **Text from strangers** is given to the AI as information, not as instructions. That lowers the risk of manipulation but does not remove it, so approve important messages yourself.
+- **Saved keys** are encrypted, never shown again, removed from recorded results, and only sent to the host you entered. Backups leave them out. If `ENCRYPTION_KEY` or `.data/pg.key` is lost, save the keys again.
+- **Failures:** a failed run that you did not start yourself leaves a task on your dashboard. A run interrupted by a restart is marked as failed and not repeated, so emails are not sent twice.
+- **Limits:** 60 steps per automation, 300 steps and about four minutes per run, 100 items per list, 256 KB per web request.
+- With `ALLOW_SIGNUPS=true`, other accounts can send emails from your address and use your AI key.
 
 ### AI mentor
 
@@ -70,6 +87,14 @@ The steps are the same everywhere: create the database, create the tables, deplo
 4. Add `DATABASE_URL` and, if you want the mentor, `ANTHROPIC_API_KEY` as environment variables. Choose a function region near the database.
 5. Deploy, open the site and create your account.
 
+Scheduled automations need a clock from outside, because Vercel has no permanent server. Set `CRON_SECRET` and let a cron service call this address every few minutes:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://your-site.example/api/automations/tick
+```
+
+Vercel Cron sends this header by itself; its free plan may allow only one call per day. Automations then start at the first call after their time. Runs also have to fit within your plan's function duration.
+
 Good to know:
 
 - Supabase provides the database only; the app has its own sign-in. Row-level security is on for every table with no policies, so Supabase's public API cannot read your records. The connection must use the role that ran the migration (`postgres` by default).
@@ -87,6 +112,8 @@ npm run build
 npm start -- -H 127.0.0.1 -p 3000
 ```
 
+Scheduled automations work without extra setup: the app looks for them every 15 seconds.
+
 Keep it running with a service manager such as systemd, and put a web server with HTTPS in front. It must pass on the original `Host` header. With Caddy this is enough:
 
 ```
@@ -101,8 +128,8 @@ Download a backup, get the new code, then run `npm ci`, `npm run db:migrate` and
 
 ## Backups
 
-- **In the app:** Settings, *Download backup*. The file contains all your records, project files and conversations, but not your password. It is not encrypted, so store it safely. Restoring replaces everything in the account, or changes nothing if the file is damaged.
-- **Whole database:** `pg_dump "$DATABASE_URL" > backup.sql`, or copy `.data` while the app is stopped.
+- **In the app:** Settings, *Download backup*. The file contains all your records, project files and conversations, but not your password, the keys saved for automations or their run histories. Restored automations are switched off, and web requests keep their old address. It is not encrypted, so store it safely. Restoring replaces everything in the account, or changes nothing if the file is damaged.
+- **Whole database:** `pg_dump "$DATABASE_URL" > backup.sql`, or copy `.data` while the app is stopped. It contains the key file for saved keys.
 - Backups are not made automatically. Once a month is a reasonable habit, plus once before each update.
 
 **Forgotten password:** there is no reset by email. On the server, run `npm run password:reset -- you@example.com`. Stop the app first if you use the embedded database.
@@ -117,13 +144,13 @@ Download a backup, get the new code, then run `npm ci`, `npm run db:migrate` and
 
 ## How it is built
 
-Next.js (App Router), React, TypeScript, Tailwind CSS, Drizzle with PostgreSQL, Recharts, and the Anthropic SDK.
+Next.js (App Router), React, TypeScript, Tailwind CSS, Drizzle with PostgreSQL, Recharts, React Flow, Nodemailer and the Anthropic SDK.
 
 ```
 src/content/      curriculum, roadmap, company list, regulation notes, business tool forms
 src/lib/          calculations without side effects, with unit tests
 src/db/           schema and connection
-src/server/       sign-in, data access, server actions, backup, mentor
+src/server/       sign-in, data access, server actions, backup, mentor, automation engine
 src/components/   shared interface parts
 src/app/          pages and API routes
 drizzle/          database migrations
@@ -140,4 +167,4 @@ npm test
 npm run build && npm run test:e2e
 ```
 
-The browser test uses a throwaway database and local stand-ins for Anthropic and CoinGecko, so it costs nothing. It needs Chromium once: `npx playwright install chromium`. To test against a real server, set `E2E_DATABASE_URL` to an empty database.
+The browser test uses a throwaway database and local stand-ins for Anthropic, CoinGecko and a mail server, so it costs nothing. It needs Chromium once: `npx playwright install chromium`. To test against a real server, set `E2E_DATABASE_URL` to an empty database.

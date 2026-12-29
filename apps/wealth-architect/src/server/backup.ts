@@ -6,12 +6,13 @@ import { getDb } from "@/db";
 import * as s from "@/db/schema";
 import { UserError } from "./action";
 
-/** Every table with personal records, parents first. Password, sessions and login attempts are left out on purpose. */
+/** Every table with personal records, parents first. Password, sessions and login attempts are left out on purpose, and so are run histories and saved keys of automations. */
 const TABLES: Record<string, PgTable & { userId: AnyPgColumn }> = {
   settings: s.settings, lessonProgress: s.lessonProgress, quizAttempts: s.quizAttempts, studySessions: s.studySessions, certificates: s.certificates, milestones: s.milestones,
   projects: s.projects, tasks: s.tasks, projectFiles: s.projectFiles, ventures: s.ventures, ventureDocs: s.ventureDocs,
   transactions: s.transactions, balanceItems: s.balanceItems, netWorthHistory: s.netWorthHistory, monthlyTargets: s.monthlyTargets, goals: s.goals,
   assets: s.assets, prices: s.prices, financials: s.financials, dividends: s.dividends, portfolios: s.portfolios, trades: s.trades, journal: s.journal, regulationChecks: s.regulationChecks,
+  automations: s.automations,
   mentorThreads: s.mentorThreads, mentorMessages: s.mentorMessages,
 };
 const REFERENCES = new Set(["projectId", "ventureId", "assetId", "portfolioId", "threadId"]);
@@ -61,6 +62,8 @@ export async function restoreBackup(userId: string, backup: unknown) {
         }
         out[key] = value;
       }
+      // Two installations must not both send the same emails, so automations come back switched off.
+      if (name === "automations") Object.assign(out, { enabled: false, nextRunAt: null });
       return out;
     })]);
     total += rows.length;

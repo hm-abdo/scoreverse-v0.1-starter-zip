@@ -30,7 +30,7 @@ export default async function SettingsPage() {
               </ActionForm>
             </div>
           </Panel>
-          <Panel title="Backup and export" note="A backup contains all your records, files and mentor conversations, but not your password. It is not encrypted, so store it in a safe place.">
+          <Panel title="Backup and export" note="A backup contains all your records, files, automations and mentor conversations, but not your password, saved keys or run histories. Restored automations are switched off. It is not encrypted, so store it in a safe place.">
             <div className="mb-5 flex flex-wrap gap-2">
               <a className="btn btn-main" href="/api/backup" download>Download backup</a>
               {[["transactions", "Financial entries"], ["study", "Study log"], ["trades", "Simulated trades"], ["journal", "Journal"]].map(([id, label]) => <a key={id} className="btn" href={`/api/export?what=${id}`} download>{label} (CSV)</a>)}
