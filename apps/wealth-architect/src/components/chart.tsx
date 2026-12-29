@@ -31,9 +31,9 @@ export function Chart({ data, series, unit, label, height = 240, stacked, xForma
           ))}
         </figcaption>
       )}
-      <div role="img" aria-label={`${label}. The same data is available as a table below.`} style={{ height }}>
+      <div role="img" aria-label={`${label}. The same data is available as a table below.`} className="overflow-hidden [contain:inline-size]" style={{ height }}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }}>
-          <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} barCategoryGap="28%" accessibilityLayer={false}>
+          <ComposedChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} barCategoryGap="16%" barGap={1} accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke="var(--color-line)" />
             <XAxis dataKey="x" tickFormatter={showX} tick={{ fill: "var(--color-soft)", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "var(--color-line)" }} minTickGap={24} />
             <YAxis width={48} tickFormatter={(v: number) => tick(v, unit)} tick={{ fill: "var(--color-soft)", fontSize: 12 }} tickLine={false} axisLine={false} domain={zeroBased ? [hasNegative ? "auto" : 0, "auto"] : ["auto", "auto"]} />

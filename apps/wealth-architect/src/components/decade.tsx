@@ -12,13 +12,13 @@ export function Decade({ day }: { day: string }) {
   const years = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
   return (
     <div className="relative pt-7">
-      <div className="absolute top-0 bottom-0 w-px bg-emerald" style={{ left: `${now * 100}%` }}>
+      <div className="absolute top-0 h-8 w-px bg-emerald lg:h-full" style={{ left: `${now * 100}%` }}>
         <span className={`absolute top-0 text-xs font-medium whitespace-nowrap text-emerald ${now > 0.8 ? "right-2" : "left-2"}`}>Today, {percent(now)} of the decade</span>
       </div>
       <ol className="flex gap-1">
         {PHASES.map((p) => (
           <li key={p.id} style={{ flex: p.to - p.from + 1 }} aria-current={p.id === phase.id ? "step" : undefined} className={`min-w-0 border-t-4 pt-2 ${p.id === phase.id ? "border-emerald" : p.to < phase.from ? "border-edge" : "border-line"}`}>
-            <p className={`text-xs leading-snug sm:text-sm ${p.id === phase.id ? "font-semibold" : "text-soft"}`}>{p.name}</p>
+            <p className={`text-[0.6875rem] leading-snug sm:text-sm ${p.id === phase.id ? "font-medium sm:font-semibold" : "text-soft"}`}>{p.name}</p>
           </li>
         ))}
       </ol>
@@ -47,7 +47,7 @@ export function PillarElevation({ stats, allocation, overall }: { stats: ReturnT
                 <div className="absolute inset-x-0 bottom-0" style={{ height: `${Math.max(s.mastery * 100, 1.5)}%`, background: color }} />
               </div>
               <div className="border-t-2 border-edge pt-2">
-                <p className="truncate text-xs font-medium sm:text-sm">{s.pillar.short}</p>
+                <p className="truncate text-[0.6875rem] font-medium sm:text-sm">{s.pillar.short}</p>
                 <p className="text-lg font-semibold">{percent(s.mastery)}</p>
                 <p className="text-xs text-soft">{s.lessonsDone}/{s.lessonsTotal}<span className="hidden sm:inline"> lessons</span></p>
               </div>

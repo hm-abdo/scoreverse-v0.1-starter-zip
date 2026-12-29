@@ -15,7 +15,13 @@ const precise = (name: string) => numeric(name, { precision: 30, scale: 10, mode
 const day = (name: string) => date(name, { mode: "string" });
 
 /* ── Accounts ─────────────────────────────────────────────── */
-export const users = pgTable("users", {
+/**
+ * Row-level security is on, without policies, for every table. The app connects as the owner of the tables, which is not
+ * affected. On Supabase it stops the public "anon" key from reading these tables through the automatic API.
+ */
+const table = ((...args: Parameters<typeof pgTable>) => pgTable(...args).enableRLS()) as unknown as typeof pgTable;
+
+export const users = table("users", {
   id: id(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
@@ -23,19 +29,19 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-export const sessions = pgTable("sessions", {
+export const sessions = table("sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: userId(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
-export const loginAttempts = pgTable("login_attempts", {
+export const loginAttempts = table("login_attempts", {
   id: id(),
   email: text("email").notNull(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("login_attempts_email").on(t.email, t.at)]);
 
-export const settings = pgTable("settings", {
+export const settings = table("settings", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   allocation: jsonb("allocation").$type<Record<string, number>>().notNull(),
   weeklyHours: numeric("weekly_hours", { precision: 5, scale: 1, mode: "number" }).notNull().default(10),
@@ -45,7 +51,7 @@ export const settings = pgTable("settings", {
 });
 
 /* ── Learning ─────────────────────────────────────────────── */
-export const lessonProgress = pgTable("lesson_progress", {
+export const lessonProgress = table("lesson_progress", {
   userId: userId(),
   lessonId: text("lesson_id").notNull(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -53,7 +59,7 @@ export const lessonProgress = pgTable("lesson_progress", {
   notes: text("notes").notNull().default(""),
 }, (t) => [primaryKey({ columns: [t.userId, t.lessonId] })]);
 
-export const quizAttempts = pgTable("quiz_attempts", {
+export const quizAttempts = table("quiz_attempts", {
   id: id(),
   userId: userId(),
   moduleId: text("module_id").notNull(),
@@ -63,7 +69,7 @@ export const quizAttempts = pgTable("quiz_attempts", {
   createdAt: createdAt(),
 }, (t) => [index("quiz_user").on(t.userId, t.moduleId)]);
 
-export const studySessions = pgTable("study_sessions", {
+export const studySessions = table("study_sessions", {
   id: id(),
   userId: userId(),
   pillar: text("pillar").notNull(),
@@ -72,7 +78,7 @@ export const studySessions = pgTable("study_sessions", {
   note: text("note").notNull().default(""),
 }, (t) => [index("study_user_date").on(t.userId, t.date)]);
 
-export const certificates = pgTable("certificates", {
+export const certificates = table("certificates", {
   id: id(),
   userId: userId(),
   pillar: text("pillar").notNull(),
@@ -81,7 +87,7 @@ export const certificates = pgTable("certificates", {
 }, (t) => [uniqueIndex("certificate_once").on(t.userId, t.pillar)]);
 
 /** Roadmap milestones that have been reached. Their text lives in src/content/roadmap.ts. */
-export const milestones = pgTable("milestones", {
+export const milestones = table("milestones", {
   userId: userId(),
   milestoneId: text("milestone_id").notNull(),
   reachedOn: day("reached_on").notNull(),
@@ -89,7 +95,7 @@ export const milestones = pgTable("milestones", {
 
 /* ── Projects and tasks ───────────────────────────────────── */
 export const PROJECT_STATUSES = ["planned", "active", "paused", "completed", "abandoned"] as const;
-export const projects = pgTable("projects", {
+export const projects = table("projects", {
   id: id(),
   userId: userId(),
   title: text("title").notNull(),
@@ -104,7 +110,7 @@ export const projects = pgTable("projects", {
   createdAt: createdAt(),
 }, (t) => [index("projects_user").on(t.userId)]);
 
-export const tasks = pgTable("tasks", {
+export const tasks = table("tasks", {
   id: id(),
   userId: userId(),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
@@ -116,7 +122,7 @@ export const tasks = pgTable("tasks", {
   createdAt: createdAt(),
 }, (t) => [index("tasks_user").on(t.userId, t.due)]);
 
-export const projectFiles = pgTable("project_files", {
+export const projectFiles = table("project_files", {
   id: id(),
   userId: userId(),
   projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
@@ -129,7 +135,7 @@ export const projectFiles = pgTable("project_files", {
 
 /* ── Business lab ─────────────────────────────────────────── */
 export const VENTURE_STAGES = ["idea", "validating", "launched", "scaling", "closed"] as const;
-export const ventures = pgTable("ventures", {
+export const ventures = table("ventures", {
   id: id(),
   userId: userId(),
   name: text("name").notNull(),
@@ -139,7 +145,7 @@ export const ventures = pgTable("ventures", {
   createdAt: createdAt(),
 }, (t) => [index("ventures_user").on(t.userId)]);
 
-export const ventureDocs = pgTable("venture_docs", {
+export const ventureDocs = table("venture_docs", {
   id: id(),
   userId: userId(),
   ventureId: uuid("venture_id").notNull().references(() => ventures.id, { onDelete: "cascade" }),
@@ -151,7 +157,7 @@ export const ventureDocs = pgTable("venture_docs", {
 
 /* ── Money: real figures entered or imported by the user ──── */
 export const TRANSACTION_KINDS = ["business_income", "other_income", "business_expense", "personal_expense", "savings", "investment"] as const;
-export const transactions = pgTable("transactions", {
+export const transactions = table("transactions", {
   id: id(),
   userId: userId(),
   date: day("date").notNull(),
@@ -165,7 +171,7 @@ export const transactions = pgTable("transactions", {
   createdAt: createdAt(),
 }, (t) => [index("transactions_user_date").on(t.userId, t.date)]);
 
-export const balanceItems = pgTable("balance_items", {
+export const balanceItems = table("balance_items", {
   id: id(),
   userId: userId(),
   type: text("type", { enum: ["asset", "liability"] }).notNull(),
@@ -176,21 +182,21 @@ export const balanceItems = pgTable("balance_items", {
   source: text("source").notNull().default("Entered manually"),
 }, (t) => [index("balance_user").on(t.userId)]);
 
-export const netWorthHistory = pgTable("net_worth_history", {
+export const netWorthHistory = table("net_worth_history", {
   userId: userId(),
   date: day("date").notNull(),
   assets: money("assets").notNull(),
   liabilities: money("liabilities").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 
-export const monthlyTargets = pgTable("monthly_targets", {
+export const monthlyTargets = table("monthly_targets", {
   userId: userId(),
   kind: text("kind", { enum: TRANSACTION_KINDS }).notNull(),
   amount: money("amount").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.kind] })]);
 
 export const GOAL_METRICS = ["net_worth", "business_revenue_month", "invested_assets", "manual"] as const;
-export const goals = pgTable("goals", {
+export const goals = table("goals", {
   id: id(),
   userId: userId(),
   title: text("title").notNull(),
@@ -202,7 +208,7 @@ export const goals = pgTable("goals", {
 
 /* ── Investment centre: education and simulation only ─────── */
 export const MARKETS = ["bvc", "crypto"] as const;
-export const assets = pgTable("assets", {
+export const assets = table("assets", {
   id: id(),
   userId: userId(),
   market: text("market", { enum: MARKETS }).notNull(),
@@ -212,7 +218,7 @@ export const assets = pgTable("assets", {
   thesis: text("thesis").notNull().default(""),
 }, (t) => [uniqueIndex("assets_symbol").on(t.userId, t.market, t.symbol)]);
 
-export const prices = pgTable("prices", {
+export const prices = table("prices", {
   id: id(),
   userId: userId(),
   assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
@@ -221,7 +227,7 @@ export const prices = pgTable("prices", {
   source: text("source").notNull(),
 }, (t) => [uniqueIndex("prices_day").on(t.assetId, t.date)]);
 
-export const financials = pgTable("financials", {
+export const financials = table("financials", {
   id: id(),
   userId: userId(),
   assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
@@ -234,7 +240,7 @@ export const financials = pgTable("financials", {
   source: text("source").notNull(),
 }, (t) => [uniqueIndex("financials_year").on(t.assetId, t.year)]);
 
-export const dividends = pgTable("dividends", {
+export const dividends = table("dividends", {
   id: id(),
   userId: userId(),
   assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
@@ -243,7 +249,7 @@ export const dividends = pgTable("dividends", {
   source: text("source").notNull(),
 });
 
-export const portfolios = pgTable("portfolios", {
+export const portfolios = table("portfolios", {
   id: id(),
   userId: userId(),
   market: text("market", { enum: MARKETS }).notNull(),
@@ -253,7 +259,7 @@ export const portfolios = pgTable("portfolios", {
   createdAt: createdAt(),
 }, (t) => [index("portfolios_user").on(t.userId, t.market)]);
 
-export const trades = pgTable("trades", {
+export const trades = table("trades", {
   id: id(),
   userId: userId(),
   portfolioId: uuid("portfolio_id").notNull().references(() => portfolios.id, { onDelete: "cascade" }),
@@ -266,7 +272,7 @@ export const trades = pgTable("trades", {
   createdAt: createdAt(),
 }, (t) => [index("trades_portfolio").on(t.portfolioId, t.date)]);
 
-export const journal = pgTable("journal", {
+export const journal = table("journal", {
   id: id(),
   userId: userId(),
   market: text("market", { enum: MARKETS }).notNull(),
@@ -282,7 +288,7 @@ export const journal = pgTable("journal", {
 }, (t) => [index("journal_user").on(t.userId, t.market, t.date)]);
 
 /** Log of the user's own visits to an authority's website, so rules are never assumed to be current. */
-export const regulationChecks = pgTable("regulation_checks", {
+export const regulationChecks = table("regulation_checks", {
   id: id(),
   userId: userId(),
   authority: text("authority").notNull(),
@@ -292,14 +298,14 @@ export const regulationChecks = pgTable("regulation_checks", {
 });
 
 /* ── AI mentor ────────────────────────────────────────────── */
-export const mentorThreads = pgTable("mentor_threads", {
+export const mentorThreads = table("mentor_threads", {
   id: id(),
   userId: userId(),
   title: text("title").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("mentor_threads_user").on(t.userId, t.updatedAt)]);
 
-export const mentorMessages = pgTable("mentor_messages", {
+export const mentorMessages = table("mentor_messages", {
   id: id(),
   userId: userId(),
   threadId: uuid("thread_id").notNull().references(() => mentorThreads.id, { onDelete: "cascade" }),

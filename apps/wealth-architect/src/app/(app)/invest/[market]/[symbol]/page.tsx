@@ -75,7 +75,7 @@ export default async function AssetPage({ params, searchParams }: Props) {
       </PageHeader>
       <Figures className="mb-5">
         <Figure label="Last close" value={last ? `${price(last.close)} ${cur}` : "No price"} source={last ? `${date(last.date)}, ${last.source}` : "Add or import prices"} />
-        <Figure label={`Change, ${range[1].toLowerCase()}`} value={closes.length > 1 ? signedPercent(closes.at(-1)! / closes[0]! - 1) : "Not enough data"} source={shown[0] ? `Since ${date(shown[0].x)}` : undefined} />
+        <Figure label="Change in this period" value={closes.length > 1 ? signedPercent(closes.at(-1)! / closes[0]! - 1) : "Not enough data"} source={shown[0] ? `Since ${date(shown[0].x)}` : undefined} />
         <Figure label="Volatility per year" value={volatility === null ? "Not enough data" : percent(volatility)} source="Needs 20 or more daily prices" />
         <Figure label="Largest fall" value={closes.length > 1 ? percent(maxDrawdown(closes), 1) : "Not enough data"} source="From a peak, in the chosen period" />
       </Figures>
@@ -98,7 +98,7 @@ export default async function AssetPage({ params, searchParams }: Props) {
           <Panel title="Financial ratios" className="mb-5" note={latest ? `Year ${latest.year}, with the last recorded price. Dividends cover the 12 months before that price.` : undefined}>
             {r ? <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-5">{([["Market capitalisation", show(r.marketCap, (n) => `${compact(n)} MAD`)], ["EPS", show(r.eps, (n) => `${number(n, 2)} MAD`)], ["P/E", latest!.netIncome !== null && latest!.netIncome <= 0 ? "Loss, no P/E" : show(r.pe, (n) => number(n, 1))], ["P/B", show(r.pb, (n) => number(n, 2))], ["Return on equity", show(r.roe, (n) => percent(n, 1))], ["Net margin", show(r.netMargin, (n) => percent(n, 1))], ["Debt / equity", show(r.debtToEquity, (n) => number(n, 2))], ["Dividend yield, gross", show(r.yield, (n) => percent(n, 1))], ["Payout", show(r.payout, (n) => percent(n))]] as const).map(([k, v]) => <div key={k}><dt className="text-soft">{k}</dt><dd className="mt-0.5 text-base font-semibold">{v}</dd></div>)}</dl> : <p className="text-sm text-soft">Add a financial year below to calculate the ratios.</p>}
           </Panel>
-          <div className="mb-5 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+          <div className="mb-5 grid gap-5">
             <Panel title="Financial figures" action={yearForm()}>
               {years.length ? <TableScroll><table className="table min-w-[40rem]"><thead><tr><th>Year</th><th className="num">Revenue</th><th className="num">Net income</th><th className="num">Equity</th><th className="num">Debt</th><th className="num">Shares</th><th>Source</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{years.map((y) => <tr key={y.id}><td>{y.year}</td>{[y.revenue, y.netIncome, y.equity, y.debt, y.shares].map((v, i) => <td key={i} className="num">{v == null ? <span className="text-soft">–</span> : compact(v)}</td>)}<td className="max-w-44 text-xs text-soft [overflow-wrap:anywhere]"><External href={y.source}>{y.source}</External></td><td className="num">{yearForm(y)}<DeleteButton action={deleteFinancials} values={{ id: y.id }} what={`the figures for ${y.year}`} /></td></tr>)}</tbody></table></TableScroll> : <Empty>Take the figures from the company&apos;s annual report and note the page. This app does not supply figures, so nothing here is invented.</Empty>}
             </Panel>

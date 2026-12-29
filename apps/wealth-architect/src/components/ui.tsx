@@ -83,17 +83,7 @@ export function Tag({ children, color }: { children: React.ReactNode; color?: st
   );
 }
 
-export function Tabs({ items, current, label }: { items: { href: string; label: string; id: string }[]; current: string; label: string }) {
-  return (
-    <nav aria-label={label} className="no-print mb-6 flex gap-1 overflow-x-auto border-b border-line">
-      {items.map((t) => (
-        <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined} className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium ${t.id === current ? "border-emerald text-ink" : "border-transparent text-soft hover:text-ink"}`}>
-          {t.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
+export { Tabs } from "./tabs";
 
 export const TableScroll = ({ children }: { children: React.ReactNode }) => <div className="relative overflow-x-auto">{children}</div>;
 

@@ -26,14 +26,14 @@ export const DOC_KINDS: DocKind[] = [
     ],
   },
   {
-    id: "persona", name: "Customer persona", plural: "Customer personas", purpose: "Describe one real kind of customer, based on interviews.",
+    id: "persona", name: "Customer persona", plural: "Personas", purpose: "Describe one real kind of customer, based on interviews.",
     fields: [
       { id: "role", label: "Role and situation" }, area("goals", "What they want"), area("pains", "What frustrates them", "In their own words."),
       area("today", "What they do today"), area("objections", "Why they would hesitate"), { id: "channels", label: "Where to reach them" }, { id: "basis", label: "Based on", hint: "For example: 6 interviews in March." },
     ],
   },
   {
-    id: "canvas", name: "Business model canvas", plural: "Business model canvas", purpose: "The whole business on one page.", single: true,
+    id: "canvas", name: "Business model canvas", plural: "Canvas", purpose: "The whole business on one page.", single: true,
     fields: [
       area("partners", "Key partners"), area("activities", "Key activities"), area("resources", "Key resources"), area("value", "Value proposition"),
       area("relationships", "Customer relationships"), area("channels", "Channels"), area("segments", "Customer segments"), area("costs", "Cost structure"), area("revenue", "Revenue streams"),
@@ -47,7 +47,7 @@ export const DOC_KINDS: DocKind[] = [
     ],
   },
   {
-    id: "projection", name: "Revenue projection", plural: "Revenue projection", purpose: "See what your assumptions lead to over 24 months.",
+    id: "projection", name: "Revenue projection", plural: "Projections", purpose: "See what your assumptions lead to over 24 months.",
     fields: [
       { id: "startCustomers", label: "Customers today", type: "number" }, { id: "newPerMonth", label: "New customers in month 1", type: "number" }, { id: "growth", label: "Growth in new customers (% a month)", type: "number", min: -100, max: 100 },
       { id: "churn", label: "Customers lost (% a month)", type: "number", max: 100 }, { id: "revenuePerCustomer", label: "Revenue per customer a month", type: "number" }, { id: "costPerCustomer", label: "Cost to serve a customer a month", type: "number" },

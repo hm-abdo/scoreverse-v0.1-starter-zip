@@ -1,0 +1,143 @@
+# Wealth Architect 2036
+
+*From skills to income. From income to assets. From assets to financial freedom.*
+
+A private web app to learn five capabilities, run projects and businesses, practise investing with simulated money, and follow your real finances from 2026 to 2036.
+
+| Section | What it does |
+| --- | --- |
+| Dashboard | Phase, study time, mastery, projects, income, net worth, goals, tasks and monthly objectives |
+| Roadmap | Four phases with milestones you can prove |
+| Learning | 74 lessons with objectives and exercises, 18 quizzes, notes, study log, internal certificates |
+| Mentor | Recommended next lesson, knowledge gaps and weekly plan without AI; conversations with an Anthropic API key |
+| Projects | Objectives, deadlines, tasks, notes, files, results and profit per hour |
+| Business lab | Idea generator, niches, competitors, personas, canvas, marketing, projections, pricing, funnels, results |
+| Investments | Casablanca and crypto, kept apart: watchlists, simulated portfolios, risk checks, journal, company ratios, dividends, strategy tests, regulation log |
+| Finances | Income, expenses, savings, assets, debts, net worth, targets, goals, CSV import and export |
+| Performance | Consistency, skills, revenue, simulated results and progress towards financial independence |
+
+This is education, not financial, legal or tax advice.
+
+## Run it on your computer
+
+You need Node.js 22 or later.
+
+```bash
+cd apps/wealth-architect
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and create your account. No other setup is needed: records are kept in an embedded PostgreSQL database in `.data/pg`. Sign-up closes after the first account.
+
+For everyday use, `npm run build` followed by `npm start` is faster. Browsers accept the secure sign-in cookie on `localhost`. To use the app over plain `http` from another device on your home network, set `INSECURE_COOKIES=true`; never do this on the internet.
+
+## Settings
+
+Copy `.env.example` to `.env.local`. Everything is optional for local use.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL or Supabase connection string. Empty means the embedded database. |
+| `ANTHROPIC_API_KEY` | Turns on mentor conversations. Create a key at https://platform.claude.com. |
+| `ANTHROPIC_MODEL` | Another model than the default `claude-opus-5-6`. |
+| `ALLOW_SIGNUPS` | `true` lets more people create accounts. They would all use your AI key, at your cost. |
+| `INSECURE_COOKIES` | `true` only for plain `http` on your own network. |
+| `APP_TIMEZONE` | Decides what "today" is. Default `Africa/Casablanca`. |
+| `COINGECKO_API_KEY` | Optional demo key for downloading BTC and ETH prices. |
+
+All of these stay on the server. Never commit `.env.local` or give a variable the `NEXT_PUBLIC_` prefix.
+
+### AI mentor
+
+- Sent to Anthropic: your messages, learning progress, wrong quiz answers, project titles and statuses, and the notes of a project you select. Financial records, simulated portfolios and your email address are not sent.
+- The default model needs 30-day data retention at Anthropic. If your organisation uses zero data retention, choose another model with `ANTHROPIC_MODEL`.
+- If the model's safety filter declines a request, Anthropic answers with another suitable model. This is only active with the default model.
+- Each message is billed to your API account. Set a spending limit there.
+
+## Put it online
+
+The steps are the same everywhere: create the database, create the tables, deploy, then **create your account immediately**, because the first visitor who signs up becomes the owner.
+
+### Supabase and Vercel
+
+1. Create a Supabase project. Under **Connect**, copy the **transaction pooler** connection string and insert your database password.
+2. Put it in `.env.local` as `DATABASE_URL`, then create the tables:
+   ```bash
+   npm run db:migrate
+   ```
+3. In Vercel, import the repository and set **Root Directory** to `apps/wealth-architect`.
+4. Add `DATABASE_URL` and, if you want the mentor, `ANTHROPIC_API_KEY` as environment variables. Choose a function region near the database.
+5. Deploy, open the site and create your account.
+
+Good to know:
+
+- Supabase provides the database only; the app has its own sign-in. Row-level security is on for every table with no policies, so Supabase's public API cannot read your records. The connection must use the role that ran the migration (`postgres` by default).
+- Vercel limits a request to about 4.5 MB, so larger project files and backups cannot be uploaded there, although the app accepts up to 10 MB per file elsewhere.
+- Free plans have limits and may pause an unused database. Check the current terms.
+
+### Your own server
+
+Use PostgreSQL, or the embedded database if the disk is persistent and only one copy of the app runs.
+
+```bash
+npm ci
+npm run db:migrate        # only with DATABASE_URL
+npm run build
+npm start -- -H 127.0.0.1 -p 3000
+```
+
+Keep it running with a service manager such as systemd, and put a web server with HTTPS in front. It must pass on the original `Host` header. With Caddy this is enough:
+
+```
+wealth.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+### Updating
+
+Download a backup, get the new code, then run `npm ci`, `npm run db:migrate` and `npm run build`, and restart. The embedded database updates itself when the app starts.
+
+## Backups
+
+- **In the app:** Settings, *Download backup*. The file contains all your records, project files and conversations, but not your password. It is not encrypted, so store it safely. Restoring replaces everything in the account, or changes nothing if the file is damaged.
+- **Whole database:** `pg_dump "$DATABASE_URL" > backup.sql`, or copy `.data` while the app is stopped.
+- Backups are not made automatically. Once a month is a reasonable habit, plus once before each update.
+
+**Forgotten password:** there is no reset by email. On the server, run `npm run password:reset -- you@example.com`. Stop the app first if you use the embedded database.
+
+## Where figures come from
+
+- Real money in Finances is what you entered or imported. Each line says which.
+- Prices, company figures and dividends always carry a date and the source you gave. The app contains none and has no live feed. *Download from CoinGecko* fetches daily closing prices for BTC and ETH when you press it.
+- Simulated portfolios are stored separately, hatched on screen and never added to net worth.
+- The list of Casablanca companies is a starting point without figures. Confirm each ticker on casablanca-bourse.com.
+- Lessons on tax, trading rules and crypto law were written in December 2026 from press and legal commentary. They name what is uncertain; confirm with the DGI, AMMC, Office des Changes and Bank Al-Maghrib.
+
+## How it is built
+
+Next.js (App Router), React, TypeScript, Tailwind CSS, Drizzle with PostgreSQL, Recharts, and the Anthropic SDK.
+
+```
+src/content/      curriculum, roadmap, company list, regulation notes, business tool forms
+src/lib/          calculations without side effects, with unit tests
+src/db/           schema and connection
+src/server/       sign-in, data access, server actions, backup, mentor
+src/components/   shared interface parts
+src/app/          pages and API routes
+drizzle/          database migrations
+e2e/              browser test
+```
+
+Every action and page checks the session and filters by account. Passwords are hashed with scrypt; sessions are stored as hashes. Edit lessons in `src/content/pillars/`. After changing `src/db/schema.ts`, run `npm run db:generate`.
+
+## Tests
+
+```bash
+npm run typecheck
+npm test
+npm run build && npm run test:e2e
+```
+
+The browser test uses a throwaway database and local stand-ins for Anthropic and CoinGecko, so it costs nothing. It needs Chromium once: `npx playwright install chromium`. To test against a real server, set `E2E_DATABASE_URL` to an empty database.

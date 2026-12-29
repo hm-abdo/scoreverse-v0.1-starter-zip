@@ -100,7 +100,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             ) : <p className="text-sm text-soft">Set a target for income, savings or spending to follow it here.</p>}
           </Panel>
         </div>
-        <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+        <div className="mt-5 grid gap-5">
           <Panel title="Entries this month">{rows.length ? <TransactionTable rows={rows} currency={cur} links={links} /> : <p className="text-sm text-soft">No entries in this month.</p>}</Panel>
           <Panel title="Expenses by category">
             {categories.size ? <ul className="space-y-3 text-sm">{[...categories].sort((a, b) => b[1] - a[1]).map(([name, value]) => <li key={name}><div className="mb-1 flex justify-between gap-3"><span>{name}</span><span>{money(value, cur)}</span></div><Meter value={value / expenses(t)} color="#e76624" label={name} /></li>)}</ul> : <p className="text-sm text-soft">No expenses in this month.</p>}

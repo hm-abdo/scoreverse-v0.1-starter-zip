@@ -3,7 +3,7 @@ import { q, type Pillar } from "../types";
 export const bvc: Pillar = {
   id: "bvc",
   name: "Bourse de Casablanca",
-  short: "Casablanca",
+  short: "Bourse",
   objective: "Understand the Moroccan market and build disciplined, long-term investment knowledge.",
   defaultShare: 10,
   warning: "This is education, not financial advice. Shares can lose value, and you can lose part or all of what you invest.",

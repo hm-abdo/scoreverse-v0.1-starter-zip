@@ -16,7 +16,7 @@ export function Independence({ start, saving, target, currency }: { start: numbe
         <label className="text-sm font-medium">Yearly return after inflation: {rate}%<input className="mt-3 block w-full accent-emerald" type="range" min={0} max={8} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
       </div>
       <p className="mb-4" aria-live="polite">{years === null ? "With these assumptions the target is not reached within 60 years. Raising the monthly amount has the largest effect." : years === 0 ? "You have reached the target." : <>With these assumptions you reach {money(target, currency)} in about <strong>{number(years, 1)} years</strong>.</>}</p>
-      <Chart label="Projected productive assets over ten years" unit={{ kind: "money", currency }} data={p.points.map((x) => ({ x: x.year === 0 ? "Now" : `Year ${x.year}`, value: x.value }))} series={[{ key: "value", name: "Projected value", color: "#338ced", dashed: true }]} height={200} />
+      {p.points.some((x) => x.value > 0) && <Chart label="Projected productive assets over ten years" unit={{ kind: "money", currency }} data={p.points.map((x) => ({ x: x.year === 0 ? "Now" : `Year ${x.year}`, value: x.value }))} series={[{ key: "value", name: "Projected value", color: "#338ced", dashed: true }]} height={200} />}
       <p className="mt-2 text-xs text-soft">A constant return is an assumption. Real returns change every year and can be negative.</p>
     </div>
   );
