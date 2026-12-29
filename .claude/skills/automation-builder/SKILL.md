@@ -1,6 +1,6 @@
 ---
 name: automation-builder
-description: Turn repeated work into a safe automation that runs by itself, using scheduled tasks, built-in app rules, n8n or a small script. Use when the user wants to automate something, says "every day", "every week", "whenever X happens do Y", "do this automatically", "stop doing this by hand", asks what they could automate, or wants to fix, pause or review an existing automation.
+description: Turn repeated work into a safe automation that runs by itself, using scheduled tasks, built-in app rules, n8n or a small script. Use when the user wants to automate something, says "do this every day for me", "whenever X happens do Y", "do this automatically", "stop doing this by hand", asks what they could automate, or wants to fix, pause or review an existing automation. Not for a personal habit, a single reminder or a study plan.
 ---
 
 # Automation builder
@@ -48,7 +48,7 @@ Take the first one that fits:
 | Several apps, or an instant reaction to an event | n8n or a similar workflow tool |
 | Files or data on one computer | A small script with the system scheduler |
 
-Check what is really connected before promising anything. If a connection is missing
+For n8n, use the n8n skills too when they are available. Check what is really connected before promising anything. If a connection is missing
 or failing, say so, and offer the design or an importable file, clearly marked as not
 running.
 

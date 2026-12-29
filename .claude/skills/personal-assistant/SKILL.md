@@ -1,6 +1,6 @@
 ---
 name: personal-assistant
-description: Everyday personal assistant for email, calendar, tasks, deadlines and follow-ups. Use when the user asks what they have today or this week, what needs their attention, to check or sort their inbox, draft a reply, find a free time, plan their day, remember a deadline, bill or appointment, or find messages nobody answered. Triggers on "my day", "daily brief", "what did I miss", "check my email", "remind me", "plan my week", "follow up", "who hasn't replied".
+description: Everyday personal assistant for email, calendar, tasks, deadlines and follow-ups. Use when the user asks what they have today or this week, what needs their attention, to check or sort their inbox, draft a reply, find a free time, plan their day, remember a deadline, bill or appointment, or find messages nobody answered. Triggers on "my day", "daily brief", "what did I miss", "check my email", "remind me", "plan my week", "follow up", "who hasn't replied". Not for planning videos or social media posts.
 ---
 
 # Personal assistant
@@ -44,8 +44,10 @@ These apply to every workflow below.
 
 1. Read today's and tomorrow's events. Note overlaps, tight gaps and likely duplicates.
    Then look two weeks ahead for exams, trips and deadlines that need preparation now.
+   If two entries disagree, show both, say which was added last, and ask.
 2. Search recent mail: unread and important messages since yesterday, or since
-   Friday on a Monday. Open the thread before judging it; the subject alone misleads.
+   Friday on a Monday. Open every message from a real person and anything that looks important; the
+   subject alone misleads. Automatic alerts can be counted from the preview.
 3. Report in this shape, leaving out empty sections:
 
    ```

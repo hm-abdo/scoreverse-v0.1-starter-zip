@@ -1,6 +1,6 @@
 ---
 name: token-saver
-description: Reduce token use and make a plan's limits last longer, without losing quality. Use when the user wants to save tokens, spend less, asks why their usage is high or their limit was reached, says a chat is long or slow, asks for "short answers" or "eco mode", or wants a summary to continue in a new chat.
+description: Reduce token use and make a plan's limits last longer, without losing quality. Use when the user wants to save tokens, spend less, asks why their usage is high or their limit was reached, asks how full a chat is, says a chat is long or slow, asks for "short answers" or "eco mode", or wants a summary to continue in a new chat.
 ---
 
 # Token saver
@@ -58,5 +58,6 @@ paste it as the first message of a new chat.
 ## When asked about usage
 
 Use real figures from the app: `/context` and `/usage` in Claude Code, the usage page
-in settings, or the token bar if it is on. If no figure is available, say so. Never
+in settings, or the token bar if it is on. In Claude Code, the last usage
+record in the session's log also gives the chat's size. If no figure is available, say so. Never
 invent a number or promise an exact saving.

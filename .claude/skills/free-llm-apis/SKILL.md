@@ -5,7 +5,7 @@ description: Guide users through obtaining and configuring free API keys for LLM
 
 # Free LLM API Setup
 
-Help users pick a free LLM provider and configure their API key. Every provider here has a permanent free tier, no credit card needed.
+Help users pick a free LLM provider and configure their API key. Every provider here has a permanent free tier. Most need no credit card, but Aion Labs and AxForge ask for a card check, and Runcrate does for Google sign-ups.
 
 ## Provider Selection
 
@@ -13,7 +13,7 @@ Ask the user what matters most, then recommend accordingly:
 
 | Priority | Best picks |
 |---|---|
-| Fastest inference | Groq (LPU hardware; ~1,000 RPD on chat models) |
+| Fastest inference | Groq (LPU hardware; daily limits are low, see its reference entry) |
 | Largest model selection | NVIDIA NIM (100+ models), Cloudflare Workers AI (60+), Hugging Face (thousands, small credit) |
 | Strongest proprietary models | Google Gemini, Cohere (non-commercial only) |
 | Free frontier open-weight models | OpenRouter (`:free` models), Kilo Code, NVIDIA NIM |
