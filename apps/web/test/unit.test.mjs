@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import initSqlJs from "sql.js";
-import { emptyLibrary, merge, readArchive, readBackup } from "../src/backup.js";
+import { emptyLibrary, merge, picturePath, readArchive, readBackup } from "../src/backup.js";
 import { findScores } from "../src/library.js";
 import {
   displayChord, durationText, exportedText, importSong, parseDuration, readSong, setValue, transposer, wordsOf,
@@ -54,6 +54,8 @@ test("a backup from the iPad opens", async () => {
   assert.deepEqual(library.collections.map(c => [c.name, c.scoreIDs]), [["Recital", [prelude.id]]]);
   assert.deepEqual(library.bookmarks, [{ scoreID: prelude.id, page: 1, label: "Coda" }]);
   assert.deepEqual(library.ink, { [prelude.id]: [1] });
+  assert.deepEqual(Object.keys(library.pictures[prelude.id]), ["1"]);
+  assert.equal(files.get(picturePath(prelude.id, 1)).size > 100, true);
   const [concert] = library.setlists;
   assert.equal(concert.notes, "Bring the stand");
   assert.deepEqual(concert.scoreIDs.map(id => library.scores.find(s => s.id === id).title), ["Prelude in C", "Old waltz", "Prelude in C"]);
@@ -74,12 +76,28 @@ test("damaged and foreign files are refused", async () => {
 test("opening a backup again adds nothing and keeps changes", async () => {
   const { library } = await readBackup(backup, SQL);
   const first = merge(emptyLibrary(), library);
-  assert.deepEqual(first.counts, { scores: 3, collections: 1, setlists: 1, songs: 1 });
+  assert.deepEqual(first.counts, { scores: 3, collections: 1, setlists: 1, songs: 1, notes: 1 });
   first.library.scores[0].title = "My title";
   first.library.bookmarks = [];
   const second = merge(first.library, library);
   assert.deepEqual(second.library, first.library);
   assert.equal(second.newScores.length, 0);
+});
+
+test("pen notes follow the backup opened last", async () => {
+  const { library } = await readBackup(backup, SQL);
+  const id = Object.keys(library.ink)[0], path = page => picturePath(id, page);
+  const start = merge(emptyLibrary(), library).library;
+  const open = (ink, pictures) => merge(start, { ...library, ink: ink ? { [id]: ink } : {}, pictures: pictures ? { [id]: pictures } : {} });
+
+  let next = open([0, 1], { 0: 5, 1: start.pictures[id][1] });
+  assert.deepEqual([next.changed, next.outdated, next.library.ink[id]], [[path(0)], [], [0, 1]], "a page was added");
+  next = open([1], { 1: 6 });
+  assert.deepEqual([next.changed, next.outdated], [[path(1)], []], "a page was changed");
+  next = open(null, null);
+  assert.deepEqual([next.changed, next.outdated, next.library.ink, next.library.pictures], [[], [path(1)], {}, {}], "erased");
+  next = open([1, 2], null);
+  assert.deepEqual([next.changed, next.outdated, next.library], [[], [], start], "an older app without pictures");
 });
 
 test("search ignores accents and sorts like the iPad", async () => {

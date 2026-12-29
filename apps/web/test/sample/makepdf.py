@@ -13,3 +13,8 @@ def page(title,n,mode,size=(1240,1754)):
 def save(name,n,mode):
     p=[page(name,i+1,mode) for i in range(n)]; p[0].save(f'{out}/{name}.pdf',save_all=True,append_images=p[1:],resolution=150)
 save('Prelude in C',3,'1'); save('Après un rêve',4,'1'); save('Old waltz',1,'RGBA')
+# Stands in for the picture of Pencil notes that the app adds.
+ink=Image.new('RGBA',(1200,1698),(0,0,0,0)); d=ImageDraw.Draw(ink)
+d.ellipse([300,200,620,460],outline=(220,30,30,255),width=10)
+d.line([(660,330),(800,250),(960,330)],fill=(30,70,220,255),width=10)
+ink.save(f'{out}/ink.png')

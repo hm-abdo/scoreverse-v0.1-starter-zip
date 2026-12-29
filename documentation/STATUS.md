@@ -18,6 +18,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.10** hands-free page turns by moving the head | Yes | Core and UI tests passed on both with a simulated head. Camera and real playing: not tested |
 | **V0.11** pedals and head movements in songs, app icon | Yes | Core and UI tests passed on both |
 | **V0.8** web version in one file: iPad backups, PDFs, setlists, songs with chords | Yes | Rules compared with the iPad app's own output: passed. Browser tests passed in Chromium, Firefox and Safari's engine. A backup from a real iPad: not tried |
+| **V0.12** Pencil notes in the web version, through pictures in the backup | Yes | Core and web tests passed. Simulator test with real PencilKit ink: not run yet |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
@@ -53,13 +54,14 @@ iPhone simulator; results are on the repository's Actions page.
 - Songs import from ChordPro and plain text only, not from PDF or Word.
 - Hands-free knows head tilts and turns, not winks.
 - An AI Studio tab appears when that feature works.
-- The web version does not show pen notes: Apple keeps that format to itself. It says which pages have some.
+- The web version shows Pencil notes but cannot change them. They need a backup made with V0.12 or later, and
+  always follow the backup opened last.
 - The web version does not play recordings, scan, or send changes back to the iPad. Opening a newer backup adds
-  new items but does not change ones already there.
+  new items and updates Pencil notes, but does not change anything else already there.
 - Firefox itself can crash if the web version is reloaded in the instant its library appears. Saved music stays.
 - Clearing the browser's data also deletes the music kept there.
 
 ## Next
 
-Pen notes in the web version, as pictures that the iPad app adds to its backup. Accounts, sync and note
+Accounts, sync and note
 recognition wait until an online service is chosen. V0.10 was built before V0.9 because it needs no online service. The full roadmap is in [PLAN.md](PLAN.md).

@@ -1,6 +1,6 @@
 import initSqlJs from "sql.js";
 import sqliteBinary from "embedded:sqlite";
-import { emptyLibrary, merge, readBackup } from "./backup.js";
+import { emptyLibrary, merge, picturePath, readBackup } from "./backup.js";
 import { findScores, findSongs } from "./library.js";
 import { closePDF, drawPage, openPDF } from "./pdf.js";
 import { showReader } from "./reader.js";
@@ -43,13 +43,15 @@ function addFiles(list) {
 
 async function addBatch(files) {
   if (!files.length) return;
-  const counts = { scores: 0, songs: 0, setlists: 0 }, problems = [];
+  const counts = { scores: 0, songs: 0, setlists: 0, notes: 0 }, problems = [];
+  let isChanged = false;
   for (const file of files) {
     say(`Adding ${file.name} …`);
     try {
       if (/\.scoreversebackup$/i.test(file.name)) {
         const added = await addBackup(file);
         for (const kind of Object.keys(counts)) counts[kind] += added[kind];
+        isChanged ||= added.isChanged;
       } else if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
         await addPDF(file);
         counts.scores++;
@@ -63,10 +65,11 @@ async function addBatch(files) {
     }
   }
   const parts = Object.entries(counts).filter(([, count]) => count)
-    .map(([kind, count]) => `${count} ${count === 1 ? kind.slice(0, -1) : kind}`);
-  say([parts.length ? `Added ${parts.join(", ")}.` : problems.length ? "" : "Everything in this file is already here.", ...problems]
+    .map(([kind, count]) => (kind === "notes" ? `pen notes on ${count} ${count === 1 ? "page" : "pages"}`
+      : `${count} ${count === 1 ? kind.slice(0, -1) : kind}`));
+  say([parts.length ? `Added ${parts.join(", ")}.` : isChanged ? "Pen notes updated." : problems.length ? "" : "Everything in this file is already here.", ...problems]
     .filter(Boolean).join("\n"));
-  if (parts.length) {
+  if (parts.length || isChanged) {
     navigator.storage?.persist?.().catch(() => {});
     show();
   }
@@ -90,10 +93,14 @@ async function addBackup(file) {
   const merged = merge(library, added);
   const kept = await change(next => Object.assign(next, merged.library), {
     // A tampered backup must not replace the PDF of a score that is already here.
-    files: merged.newScores.filter(score => !library.scores.some(s => s.file === score.file)).map(score => [score.file, files.get(score.file)]),
+    files: [
+      ...merged.newScores.filter(score => !library.scores.some(s => s.file === score.file)).map(score => [score.file, files.get(score.file)]),
+      ...merged.changed.map(path => [path, files.get(path)]),
+    ],
+    remove: merged.outdated,
   });
   if (!kept) throw new Error("It was not saved.");
-  return merged.counts;
+  return { ...merged.counts, isChanged: merged.outdated.length > 0 };
 }
 
 // ---- First pages as pictures, drawn one at a time when they come into view
@@ -215,7 +222,8 @@ async function deleteScore(score) {
     next.bookmarks = next.bookmarks.filter(b => b.scoreID !== score.id);
     for (const group of [...next.collections, ...next.setlists]) group.scoreIDs = group.scoreIDs.filter(id => id !== score.id);
     delete next.ink[score.id];
-  }, { remove: [score.file, `preview/${score.id}`] });
+    delete next.pictures[score.id];
+  }, { remove: [score.file, `preview/${score.id}`, ...Object.keys(library.pictures[score.id] ?? {}).map(page => picturePath(score.id, page))] });
   show();
 }
 

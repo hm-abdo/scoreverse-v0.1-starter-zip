@@ -20,7 +20,7 @@ async function checksum(blob) {
   return ~state >>> 0;
 }
 
-/** Checks every file in the backup and gives them by path. Nothing is kept unless all are correct. */
+/** Checks every file in the backup and gives files and checksums by path. Nothing is kept unless all are correct. */
 export async function readArchive(blob, onProgress = () => {}) {
   if (await blob.slice(0, HEADER.length).text() !== HEADER) {
     throw new BackupError("This file is not a SCOREVERSE backup.");
@@ -33,7 +33,7 @@ export async function readArchive(blob, onProgress = () => {}) {
     return part;
   }
   const view = async size => new DataView(await (await take(size)).arrayBuffer());
-  const files = new Map();
+  const files = new Map(), checksums = new Map();
   for (;;) {
     const length = (await view(4)).getUint32(0);
     if (length === 0xffffffff) break;
@@ -44,25 +44,33 @@ export async function readArchive(blob, onProgress = () => {}) {
     } catch { throw damaged(); }
     const size = Number((await view(8)).getBigUint64(0));
     const content = await take(size);
-    if (files.has(path) || (await view(4)).getUint32(0) !== await checksum(content)) throw damaged();
+    const sum = await checksum(content);
+    if (files.has(path) || (await view(4)).getUint32(0) !== sum) throw damaged();
     files.set(path, content);
+    checksums.set(path, sum);
     onProgress(at / blob.size);
   }
   if ((await view(4)).getUint32(0) !== files.size) throw damaged();
-  return files;
+  return { files, checksums };
 }
 
-export const emptyLibrary = () => ({ scores: [], collections: [], bookmarks: [], setlists: [], songs: [], ink: {} });
+/**
+ * ink: the pages with pen notes, by score. pictures: the checksum of each picture of those notes, by score
+ * and page. Backups made before V0.12 of the iPad app have no pictures.
+ */
+export const emptyLibrary = () => ({ scores: [], collections: [], bookmarks: [], setlists: [], songs: [], ink: {}, pictures: {} });
+/** The place of a picture in a backup, and also in this browser. */
+export const picturePath = (scoreID, page) => `Annotations/${scoreID}/page-${Number(page) + 1}.png`;
 
 /** The library described by a backup's index, and the score files it needs. */
 export async function readBackup(blob, SQL, onProgress) {
-  const files = await readArchive(blob, onProgress);
+  const { files, checksums } = await readArchive(blob, onProgress);
   const index = files.get("score-library.sqlite");
   if (!index) throw new BackupError("This file is not a SCOREVERSE backup.");
   let database;
   try {
     database = new SQL.Database(new Uint8Array(await index.arrayBuffer()));
-    return { library: readIndex(database, files), files };
+    return { library: readIndex(database, files, checksums), files };
   } catch (error) {
     throw error instanceof BackupError ? error : damaged();
   } finally {
@@ -70,7 +78,7 @@ export async function readBackup(blob, SQL, onProgress) {
   }
 }
 
-function readIndex(database, files) {
+function readIndex(database, files, checksums) {
   const rows = sql => {
     const [result] = database.exec(sql);
     return (result?.values ?? []).map(values => Object.fromEntries(result.columns.map((name, i) => [name, values[i]])));
@@ -104,13 +112,18 @@ function readIndex(database, files) {
     }));
   }
   for (const path of files.keys()) {
-    const [, id, page] = path.match(/^Annotations\/([^/]+)\/page-(\d+)\.json$/) ?? [];
-    if (present.has(id)) (library.ink[id] ??= []).push(page - 1);
+    const [, id, page, type] = path.match(/^Annotations\/([^/]+)\/page-([1-9]\d*)\.(json|png)$/) ?? [];
+    if (!present.has(id)) continue;
+    if (type === "json") (library.ink[id] ??= []).push(page - 1);
+    else (library.pictures[id] ??= {})[page - 1] = checksums.get(path);
   }
   return library;
 }
 
-/** Adds what is missing. Like on the iPad, whatever is already here stays as it is. */
+/**
+ * Adds what is missing. Like on the iPad, whatever is already here stays as it is. Only pen notes always follow
+ * the backup opened last: they cannot be changed here, so nothing is lost.
+ */
 export function merge(library, added) {
   const result = structuredClone(library), counts = {};
   const known = new Set(library.scores.map(score => score.id));
@@ -126,6 +139,16 @@ export function merge(library, added) {
     collection.scoreIDs.push(...extra);
   }
   result.bookmarks.push(...added.bookmarks.filter(bookmark => !known.has(bookmark.scoreID)));
-  for (const [id, pages] of Object.entries(added.ink)) if (!known.has(id)) result.ink[id] = pages;
-  return { library: result, counts, newScores: added.scores.filter(score => !known.has(score.id)) };
+  const changed = [], outdated = [];
+  for (const { id } of added.scores) {
+    const pages = added.ink[id], now = added.pictures[id] ?? {}, before = library.pictures[id] ?? {};
+    // A backup from an older app says where notes are but not how they look; keep the pictures there are.
+    if (known.has(id) && pages && !added.pictures[id]) continue;
+    if (pages) result.ink[id] = pages; else delete result.ink[id];
+    if (added.pictures[id]) result.pictures[id] = now; else delete result.pictures[id];
+    changed.push(...Object.keys(now).filter(page => now[page] !== before[page]).map(page => picturePath(id, page)));
+    outdated.push(...Object.keys(before).filter(page => !(page in now)).map(page => picturePath(id, page)));
+  }
+  counts.notes = changed.length;
+  return { library: result, counts, newScores: added.scores.filter(score => !known.has(score.id)), changed, outdated };
 }

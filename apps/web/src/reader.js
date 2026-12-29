@@ -1,8 +1,9 @@
 // Shows scores page by page. Keys, pedals, clicks and buttons all end up in `turn`.
+import { picturePath } from "./backup.js";
 import { closePDF, drawPage, openPDF } from "./pdf.js";
 import { h, say } from "./ui.js";
 
-const settings = { spread: false, wide: false };
+const settings = { spread: false, wide: false, notes: true };
 
 /** Page Up and Page Down, arrows, space and Return: what page-turn pedals send. */
 export const PEDAL_KEYS = {
@@ -21,7 +22,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
 
   const title = h("h1", {}), number = h("input", { type: "text", inputMode: "numeric", "aria-label": "Page" }), total = h("span", {});
   const pages = h("div", { className: "pages" }), stage = h("div", { className: "stage" }, pages);
-  const note = h("span", { className: "note", title: "This page has pen notes. They can only be seen on the iPad for now." }, "✎ Notes on iPad");
+  const note = h("span", { className: "note", title: "This page has pen notes. To see them here, update the iPad app, make a new backup and open it." }, "✎ Notes on iPad");
   const bookmarks = h("select", { "aria-label": "Bookmarks", onchange: () => { go(Number(bookmarks.value)); bookmarks.selectedIndex = 0; } });
   const toggle = (name, text) => {
     const button = h("button", { type: "button", "aria-pressed": String(settings[name]), onclick: () => {
@@ -31,6 +32,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
     } }, text);
     return button;
   };
+  const showNotes = toggle("notes", "Pen notes");
   const reader = h("section", { className: "reader", "aria-label": "Score" },
     h("div", { className: "controls" },
       h("button", { type: "button", onclick: back }, "Back"),
@@ -38,7 +40,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
       h("button", { type: "button", "aria-label": "Previous page", onclick: () => turn(-1) }, "‹"),
       number, total,
       h("button", { type: "button", "aria-label": "Next page", onclick: () => turn(1) }, "›"),
-      toggle("spread", "Two pages"), toggle("wide", "Fit width"),
+      showNotes, toggle("spread", "Two pages"), toggle("wide", "Fit width"),
       h("button", { type: "button", onclick: () => toggleFullScreen() }, "Full screen")),
     stage);
   main.replaceChildren(reader);
@@ -52,7 +54,9 @@ export function showReader(main, { scores, start, library, readFile, back }) {
     title.textContent = scores.length > 1 ? `${at + 1}/${scores.length}  ${score.title}` : score.title;
     pages.replaceChildren(h("p", {}, "Opening…"));
     const marks = library.bookmarks.filter(b => b.scoreID === score.id);
-    note.hidden = !library.ink[score.id]?.length;
+    const pictures = library.pictures[score.id] ?? {};
+    showNotes.hidden = !Object.keys(pictures).length;
+    note.hidden = !withoutPicture(score).length;
     bookmarks.hidden = !marks.length;
     bookmarks.replaceChildren(h("option", {}, "Bookmarks"), ...marks.map(b => h("option", { value: b.page }, `${b.label} (page ${b.page + 1})`)));
     close();
@@ -75,6 +79,28 @@ export function showReader(main, { scores, start, library, readFile, back }) {
     drawn.clear();
   }
 
+  const withoutPicture = ({ id }) => (library.ink[id] ?? []).filter(index => !(index in (library.pictures[id] ?? {})));
+
+  /** The page, with the pen notes on top. */
+  async function drawWithNotes(index, fit) {
+    const { id } = scores[position], hasNotes = settings.notes && index in (library.pictures[id] ?? {});
+    const [canvas, picture] = await Promise.all([drawPage(pdf, index, fit), hasNotes && readNotes(id, index)]);
+    if (picture) {
+      canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+      picture.close();
+    }
+    return canvas;
+  }
+
+  async function readNotes(id, index) {
+    try {
+      return await createImageBitmap(await readFile(picturePath(id, index)));
+    } catch {
+      say(`The pen notes on page ${index + 1} could not be shown.`);
+      return null;
+    }
+  }
+
   const lastStart = () => pdf.numPages - 1 - (settings.spread ? (pdf.numPages - 1) % 2 : 0);
 
   function size() {
@@ -84,9 +110,9 @@ export function showReader(main, { scores, start, library, readFile, back }) {
   }
 
   function canvas(index, fit) {
-    const key = [index, Math.floor(fit.width), Math.floor(fit.height ?? 0)].join();
+    const key = [index, Math.floor(fit.width), Math.floor(fit.height ?? 0), settings.notes].join();
     if (!drawn.has(key)) {
-      drawn.set(key, drawPage(pdf, index, fit));
+      drawn.set(key, drawWithNotes(index, fit));
       drawn.get(key).catch(() => drawn.delete(key));
       // The page before, the ones shown and the ones after are enough.
       while (drawn.size > 6) drawn.delete(drawn.keys().next().value);
@@ -102,7 +128,7 @@ export function showReader(main, { scores, start, library, readFile, back }) {
     number.value = page + 1;
     total.textContent = `of ${pdf.numPages}`;
     // Keeps its place while invisible, so the music never moves because of it.
-    note.style.visibility = shown.some(index => library.ink[scores[position].id]?.includes(index)) ? "visible" : "hidden";
+    note.style.visibility = shown.some(index => withoutPicture(scores[position]).includes(index)) ? "visible" : "hidden";
     try {
       const canvases = await Promise.all(shown.map(index => canvas(index, fit)));
       if (mine !== latest || !isOpen) return;

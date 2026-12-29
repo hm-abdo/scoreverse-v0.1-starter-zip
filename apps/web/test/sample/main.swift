@@ -43,7 +43,8 @@ let item = MediaItem(scoreID: ids["Prelude in C"]!, kind: .audio, title: "Take",
 try FileManager.default.createDirectory(at: repository.mediaDirectory, withIntermediateDirectories: true)
 try Data(repeating: 9, count: 50_000).write(to: repository.fileURL(for: item)); try repository.save(item)
 let work = base.appendingPathComponent("work"); try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-try BackupArchive.write(try repository.backupEntries(workFolder: work), to: base.appendingPathComponent("ipad.scoreversebackup"))
+let ink = BackupArchive.Entry(path: LibraryRepository.inkPicturePath(scoreID: ids["Prelude in C"]!, pageIndex: 1), source: base.appendingPathComponent("pdf/ink.png"))
+try BackupArchive.write(try repository.backupEntries(workFolder: work) + [ink], to: base.appendingPathComponent("ipad.scoreversebackup"))
 
 // What the iPad app shows, for comparison.
 func orNull(_ value: String?) -> Any { if let value { return value }; return NSNull() }

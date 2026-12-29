@@ -48,7 +48,7 @@ const titles = () => page.locator(".score strong").allTextContents();
 async function openBackup() {
   await add(backup);
   await page.waitForFunction(() => /^(Added|Everything)|: /.test(document.getElementById("message").textContent));
-  assert.equal(await page.locator("#message").textContent(), "Added 3 scores, 1 song, 1 setlist.");
+  assert.equal(await page.locator("#message").textContent(), "Added 3 scores, 1 song, 1 setlist, pen notes on 1 page.");
 }
 /** How much of the drawn page is dark: a blank page means that its picture was not decoded. */
 const darkness = () => page.locator(".pages canvas").first().evaluate(canvas => {
@@ -98,7 +98,6 @@ test("pages turn with keys, clicks, numbers and bookmarks", async () => {
   await shoot("03-reader");
   await page.keyboard.press("PageDown");
   await onPage(2);
-  assert.ok(await page.getByText("Notes on iPad").isVisible());
   await page.keyboard.press("ArrowLeft");
   await onPage(1);
   await page.locator(".stage").click({ position: { x: 1200, y: 300 } });
@@ -122,6 +121,34 @@ test("pages turn with keys, clicks, numbers and bookmarks", async () => {
   await onPage(1);
   await button("Back").click();
   await page.getByRole("heading", { name: "Library" }).waitFor();
+});
+
+test("pen notes from the iPad are drawn on the page", async () => {
+  await openBackup();
+  await page.getByRole("link", { name: /Prelude in C/ }).click();
+  await onPage(1);
+  /** The part of the page in strong colour; the score itself is black and white. */
+  const colour = () => page.locator(".pages canvas").first().evaluate(canvas => {
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - data[i + 2]) > 100) count++;
+    return count / (data.length / 4) > 0.001;
+  });
+  await shows(colour, false);
+  await page.keyboard.press("PageDown");
+  await onPage(2);
+  await shows(colour, true);
+  await shoot("08-notes");
+  await button("Pen notes").click();
+  await shows(colour, false);
+  await button("Pen notes").click();
+  await shows(colour, true);
+  await page.reload();
+  await onPage(1);
+  await page.keyboard.press("PageDown");
+  await onPage(2);
+  await shows(colour, true);
+  assert.equal(await page.getByText("Notes on iPad").isVisible(), false);
 });
 
 test("a JPEG 2000 page is decoded without network", async () => {
