@@ -19,6 +19,7 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.11** pedals and head movements in songs, app icon | Yes | Core and UI tests passed on both |
 | **V0.8** web version in one file: iPad backups, PDFs, setlists, songs with chords | Yes | Rules compared with the iPad app's own output: passed. Browser tests passed in Chromium, Firefox and Safari's engine. A backup from a real iPad: not tried |
 | **V0.12** Pencil notes in the web version, through pictures in the backup | Yes | Core and web tests passed. Simulator test with real PencilKit ink: not run yet |
+| **V0.13** web version saves backups, which move music from a computer to the iPad | Yes | Core and web tests passed; the iPad app's restore code accepts them. On a real iPad: not tried |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
@@ -56,12 +57,13 @@ iPhone simulator; results are on the repository's Actions page.
 - An AI Studio tab appears when that feature works.
 - The web version shows Pencil notes but cannot change them. They need a backup made with V0.12 or later, and
   always follow the backup opened last.
-- The web version does not play recordings, scan, or send changes back to the iPad. Opening a newer backup adds
+- The web version does not play recordings or scan, and its backups contain no recordings.
+- Moving music by backup only adds: a title or song changed on one side is not changed on the other. Opening a newer backup adds
   new items and updates Pencil notes, but does not change anything else already there.
 - Firefox itself can crash if the web version is reloaded in the instant its library appears. Saved music stays.
 - Clearing the browser's data also deletes the music kept there.
 
 ## Next
 
-Accounts, sync and note
-recognition wait until an online service is chosen. V0.10 was built before V0.9 because it needs no online service. The full roadmap is in [PLAN.md](PLAN.md).
+A first try on a real iPad. Accounts, sync and note recognition wait until an online service is chosen. V0.10
+was built before V0.9 because it needs no online service. The full roadmap is in [PLAN.md](PLAN.md).

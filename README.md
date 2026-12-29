@@ -50,6 +50,19 @@ and generate again.
 **A PDF in the simulator:** drag a PDF from the Mac onto the simulator window and save it to
 *On My iPad*. It then appears in the app's import window.
 
+## On an iPad from Windows, without a Mac
+
+Not tried yet by the project. It uses [Sideloadly](https://sideloadly.io), a free tool that is not made by Apple
+and asks for an Apple ID; a second, free Apple ID made for this purpose is safer.
+
+1. Install iTunes and iCloud from Apple's website, not from the Microsoft Store, then Sideloadly.
+2. On GitHub, open **Actions** → **iOS** → newest green run, and download **SCOREVERSE-app**. Unzip it.
+3. Connect the iPad, tap **Trust**, drag `SCOREVERSE-unsigned.ipa` into Sideloadly and click **Start**.
+4. On the iPad, turn on **Settings → Privacy & Security → Developer Mode**, and trust the Apple ID in
+   **Settings → General → VPN & Device Management**.
+
+The app runs for 7 days. Repeat step 3 with the same Apple ID, without deleting the app, to renew it.
+
 ## Core tests only
 
 ```bash
