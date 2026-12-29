@@ -1197,6 +1197,18 @@ final class BackupTests: TemporaryFolderTestCase {
         XCTAssertEqual(try new.practiceSessions().count, 1)
     }
 
+    func testInkPicturesAreNotRestored() throws {
+        let (old, score, _, _) = try makeFullLibrary()
+        let path = LibraryRepository.inkPicturePath(scoreID: score.id, pageIndex: 2)
+        XCTAssertEqual(path, "Annotations/\(score.id.uuidString)/page-3.png")
+        let entries = try old.backupEntries(workFolder: newFolder()) + [.init(path: path, source: makeSource())]
+        try BackupArchive.write(entries, to: archive)
+        let new = try LibraryRepository(directory: newFolder())
+        _ = try restore(into: new)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: new.directory.appendingPathComponent(path).path))
+        XCTAssertEqual(AnnotationStore(directory: new.directory).annotatedPages(scoreID: score.id), [2])
+    }
+
     func testNewerWorkIsKept() throws {
         let (repository, original, item, setlist) = try makeFullLibrary()
         try pack(repository)

@@ -22,8 +22,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.scoreverse.ios
         PRODUCT_NAME: SCOREVERSE
-        MARKETING_VERSION: "0.11.0"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "0.12.0"
+        CURRENT_PROJECT_VERSION: "11"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: SCOREVERSE
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

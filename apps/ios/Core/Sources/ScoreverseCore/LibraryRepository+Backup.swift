@@ -127,6 +127,12 @@ extension LibraryRepository {
         DROP TABLE new_items;
         """
 
+    /// Where a backup keeps a picture of a page's ink, for programs that cannot read Apple's ink format.
+    /// Restoring ignores it: the ink itself is in the file next to it.
+    public static func inkPicturePath(scoreID: UUID, pageIndex: Int) -> String {
+        annotationPath(scoreID, "page-\(pageIndex + 1).png")
+    }
+
     private static func annotationPath(_ scoreID: UUID, _ name: String) -> String {
         "Annotations/\(scoreID.uuidString)/\(name)"
     }

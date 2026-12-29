@@ -28,13 +28,13 @@ final class AnnotationPersistenceTests: XCTestCase {
         return url
     }
 
-    private func makeDrawing() -> PKDrawing {
+    private func makeDrawing(_ color: UIColor = .red) -> PKDrawing {
         let points = [CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 200)].enumerated().map { index, location in
             PKStrokePoint(location: location, timeOffset: Double(index), size: CGSize(width: 3, height: 3),
                           opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2)
         }
         let path = PKStrokePath(controlPoints: points, creationDate: Date())
-        return PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: .red), path: path)])
+        return PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: color), path: path)])
     }
 
     func testImportedScoreSurvivesRelaunch() async throws {
@@ -85,6 +85,35 @@ final class AnnotationPersistenceTests: XCTestCase {
         controller.canvasViewDrawingDidChange(canvas)
         controller.saveAll()
         XCTAssertEqual(try store.load(scoreID: id, pageIndex: 0), saved)
+    }
+
+    /// Red, green, blue and opacity (0 to 255) at a place given as a part of the picture's size.
+    private func pixel(_ image: CGImage, _ x: Double, _ y: Double) throws -> [Int] {
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let (width, height) = (Double(image.width), Double(image.height))
+        context.draw(image, in: CGRect(x: -(x * width).rounded(.down), y: -((1 - y) * height).rounded(.down), width: width, height: height))
+        return bytes.map(Int.init)
+    }
+
+    func testInkPictureShowsTheWholePage() throws {
+        for (color, isRed) in [(UIColor.red, true), (.black, false)] {
+            let annotation = PageAnnotation(
+                canvasWidth: 400, canvasHeight: 800, drawing: makeDrawing(color).dataRepresentation())
+            var data: Data?
+            UITraitCollection(userInterfaceStyle: .dark).performAsCurrent { data = InkPictures.picture(of: annotation) }
+            let image = try XCTUnwrap(data.flatMap(UIImage.init(data:))?.cgImage)
+            XCTAssertEqual([image.width, image.height], [1200, 2400])
+            // The stroke runs from (100, 100) to (200, 200).
+            let ink = try pixel(image, 150.0 / 400, 150.0 / 800)
+            XCTAssertGreaterThan(ink[3], 200, "\(ink)")
+            XCTAssertLessThan(ink[1], 90, "\(ink)")
+            XCTAssertEqual(ink[0] > 150, isRed, "\(ink)")
+            XCTAssertEqual(try pixel(image, 0.75, 0.75)[3], 0, "Transparent without ink")
+        }
+        XCTAssertNil(InkPictures.picture(of: PageAnnotation(canvasWidth: 400, canvasHeight: 800, drawing: Data([1, 2]))))
     }
 }
 
@@ -284,10 +313,21 @@ final class BackupStoreTests: XCTestCase {
         try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 100, height: 100)).writePDF(to: pdf) { $0.beginPage() }
         await old.importPDFs(from: [pdf])
         old.save(Song(body: "{title: Song}"))
+        let id = try XCTUnwrap(old.scores.first).id
+        // Page 1 has ink; the ink of page 2 is unreadable and must not stop the backup.
+        for (page, drawing) in [PKDrawing().dataRepresentation(), Data([1, 2])].enumerated() {
+            try AnnotationStore(directory: folders[0]).save(
+                PageAnnotation(canvasWidth: 100, canvasHeight: 100, drawing: drawing), scoreID: id, pageIndex: page)
+        }
 
         let made = await old.makeBackup()
         let backup = try XCTUnwrap(made)
         defer { try? FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
+        let unpacked = root.appendingPathComponent("unpacked")
+        try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
+        try BackupArchive.extract(backup, to: unpacked)
+        let names = try FileManager.default.contentsOfDirectory(atPath: unpacked.appendingPathComponent("Annotations/\(id.uuidString)").path)
+        XCTAssertEqual(names.sorted(), ["page-1.json", "page-1.png", "page-2.json"])
         await new.restoreBackup(from: backup)
         XCTAssertEqual(new.notice?.title, "Backup restored")
         XCTAssertEqual(new.scores.map(\.title), ["Étude"])

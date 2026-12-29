@@ -300,9 +300,13 @@ final class ScoreLibraryStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let entries = try repository.backupEntries(workFolder: folder)
+            let scoreIDs = try repository.scores().map(\.id), ink = AnnotationStore(directory: repository.directory)
             let day = Date().formatted(.iso8601.year().month().day())
             let url = folder.appendingPathComponent("SCOREVERSE \(day).scoreversebackup")
-            try await Task.detached(priority: .userInitiated) { try BackupArchive.write(entries, to: url) }.value
+            try await Task.detached(priority: .userInitiated) {
+                let pictures = try InkPictures.make(for: scoreIDs, store: ink, in: folder)
+                try BackupArchive.write(entries + pictures, to: url)
+            }.value
             return url
         } catch {
             try? FileManager.default.removeItem(at: folder)
