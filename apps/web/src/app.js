@@ -1,13 +1,13 @@
 import initSqlJs from "sql.js";
 import sqliteBinary from "embedded:sqlite";
-import { emptyLibrary, merge, picturePath, readBackup } from "./backup.js";
+import { emptyLibrary, inkPaths, makeBackup, merge, readBackup } from "./backup.js";
 import { findScores, findSongs } from "./library.js";
 import { closePDF, drawPage, openPDF } from "./pdf.js";
 import { showReader } from "./reader.js";
 import { importSong, readSong, setValue } from "./songs.js";
 import { showSong } from "./song.js";
 import * as store from "./store.js";
-import { ask, h, newID, say } from "./ui.js";
+import { ask, download, h, newID, say } from "./ui.js";
 
 const main = document.getElementById("main");
 let library = emptyLibrary();
@@ -87,9 +87,35 @@ async function addPDF(file) {
 }
 
 let sqlite;
+const loadSQL = () => (sqlite ??= initSqlJs({ wasmBinary: sqliteBinary }));
+
+async function saveBackup() {
+  const confirmed = await ask({
+    title: "Save a backup", confirm: "Save file",
+    content: [
+      h("p", {}, "This makes one file with your scores, setlists, songs and pen notes. Keep it as a safety copy, or move your music to the iPad:"),
+      h("ol", {},
+        h("li", {}, "Put the file where the iPad can reach it, for example in iCloud Drive (icloud.com)."),
+        h("li", {}, "In the iPad app, choose Settings, then Backup, then Restore from backup.")),
+      h("p", { className: "soft" }, "The iPad adds what it does not have yet. Changes to music that is already there are not transferred. Recordings are only in backups made on the iPad."),
+    ],
+  });
+  if (!confirmed) return;
+  say("Making the backup …");
+  try {
+    // After anything that is still being added.
+    await adding;
+    const { blob, missing } = await makeBackup(library, { SQL: await loadSQL(), readFile: store.readFile, newID });
+    const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+    download(`SCOREVERSE ${day}.scoreversebackup`, blob);
+    say(["The backup is in your downloads.", missing.length && `Left out, because the PDF is missing: ${missing.join(", ")}.`].filter(Boolean).join("\n"));
+  } catch (error) {
+    say(`The backup was not made: ${error.message}`);
+  }
+}
+
 async function addBackup(file) {
-  sqlite ??= initSqlJs({ wasmBinary: sqliteBinary });
-  const { library: added, files } = await readBackup(file, await sqlite, part => say(`Checking ${file.name} … ${Math.round(part * 100)} %`));
+  const { library: added, files } = await readBackup(file, await loadSQL(), part => say(`Checking ${file.name} … ${Math.round(part * 100)} %`));
   const merged = merge(library, added);
   const kept = await change(next => Object.assign(next, merged.library), {
     // A tampered backup must not replace the PDF of a score that is already here.
@@ -100,7 +126,7 @@ async function addBackup(file) {
     remove: merged.outdated,
   });
   if (!kept) throw new Error("It was not saved.");
-  return { ...merged.counts, isChanged: merged.outdated.length > 0 };
+  return { ...merged.counts, isChanged: merged.outdated.some(path => path.endsWith(".png")) };
 }
 
 // ---- First pages as pictures, drawn one at a time when they come into view
@@ -223,7 +249,8 @@ async function deleteScore(score) {
     for (const group of [...next.collections, ...next.setlists]) group.scoreIDs = group.scoreIDs.filter(id => id !== score.id);
     delete next.ink[score.id];
     delete next.pictures[score.id];
-  }, { remove: [score.file, `preview/${score.id}`, ...Object.keys(library.pictures[score.id] ?? {}).map(page => picturePath(score.id, page))] });
+    delete next.inkFiles[score.id];
+  }, { remove: [score.file, `preview/${score.id}`, ...inkPaths(library, score.id)] });
   show();
 }
 
@@ -368,6 +395,7 @@ function show() {
   leave();
   leave = () => {};
   const [screen = "library", id, position] = location.hash.slice(1).split("/");
+  document.getElementById("backup").hidden = !library.scores.length && !library.songs.length;
   document.body.classList.toggle("playing", screen === "score" || screen === "play");
   const section = { score: "library", play: "setlists", setlist: "setlists", song: "songs" }[screen] ?? (screen || "library");
   for (const item of document.querySelectorAll("nav a")) {
@@ -393,6 +421,7 @@ function show() {
   if (screen !== "score" && screen !== "play") scrollTo(0, 0);
 }
 
+document.getElementById("backup").addEventListener("click", saveBackup);
 document.getElementById("add").addEventListener("click", chooseFiles);
 document.getElementById("files").addEventListener("change", event => {
   addFiles(event.target.files);

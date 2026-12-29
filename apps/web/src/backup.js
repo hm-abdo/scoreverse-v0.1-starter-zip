@@ -56,11 +56,17 @@ export async function readArchive(blob, onProgress = () => {}) {
 
 /**
  * ink: the pages with pen notes, by score. pictures: the checksum of each picture of those notes, by score
- * and page. Backups made before V0.12 of the iPad app have no pictures.
+ * and page. Backups made before V0.12 of the iPad app have no pictures. inkFiles: the same for the ink itself,
+ * which only Apple's software can read; it is kept so that a backup made here is complete.
  */
-export const emptyLibrary = () => ({ scores: [], collections: [], bookmarks: [], setlists: [], songs: [], ink: {}, pictures: {} });
+export const emptyLibrary = () => ({ scores: [], collections: [], bookmarks: [], setlists: [], songs: [], ink: {}, pictures: {}, inkFiles: {} });
 /** The place of a picture in a backup, and also in this browser. */
 export const picturePath = (scoreID, page) => `Annotations/${scoreID}/page-${Number(page) + 1}.png`;
+export const inkPath = (scoreID, page) => `Annotations/${scoreID}/page-${Number(page) + 1}.json`;
+const inkKinds = [["pictures", picturePath], ["inkFiles", inkPath]];
+/** Everything stored for a score's pen notes. */
+export const inkPaths = (library, scoreID) =>
+  inkKinds.flatMap(([kind, path]) => Object.keys(library[kind][scoreID] ?? {}).map(page => path(scoreID, page)));
 
 /** The library described by a backup's index, and the score files it needs. */
 export async function readBackup(blob, SQL, onProgress) {
@@ -115,7 +121,7 @@ function readIndex(database, files, checksums) {
     const [, id, page, type] = path.match(/^Annotations\/([^/]+)\/page-([1-9]\d*)\.(json|png)$/) ?? [];
     if (!present.has(id)) continue;
     if (type === "json") (library.ink[id] ??= []).push(page - 1);
-    else (library.pictures[id] ??= {})[page - 1] = checksums.get(path);
+    (library[type === "json" ? "inkFiles" : "pictures"][id] ??= {})[page - 1] = checksums.get(path);
   }
   return library;
 }
@@ -141,14 +147,182 @@ export function merge(library, added) {
   result.bookmarks.push(...added.bookmarks.filter(bookmark => !known.has(bookmark.scoreID)));
   const changed = [], outdated = [];
   for (const { id } of added.scores) {
-    const pages = added.ink[id], now = added.pictures[id] ?? {}, before = library.pictures[id] ?? {};
+    const pages = added.ink[id];
     // A backup from an older app says where notes are but not how they look; keep the pictures there are.
     if (known.has(id) && pages && !added.pictures[id]) continue;
     if (pages) result.ink[id] = pages; else delete result.ink[id];
-    if (added.pictures[id]) result.pictures[id] = now; else delete result.pictures[id];
-    changed.push(...Object.keys(now).filter(page => now[page] !== before[page]).map(page => picturePath(id, page)));
-    outdated.push(...Object.keys(before).filter(page => !(page in now)).map(page => picturePath(id, page)));
+    for (const [kind, path] of inkKinds) {
+      const now = added[kind][id] ?? {}, before = library[kind][id] ?? {};
+      if (added[kind][id]) result[kind][id] = now; else delete result[kind][id];
+      changed.push(...Object.keys(now).filter(page => now[page] !== before[page]).map(page => path(id, page)));
+      outdated.push(...Object.keys(before).filter(page => !(page in now)).map(page => path(id, page)));
+    }
   }
-  counts.notes = changed.length;
+  counts.notes = changed.filter(path => path.endsWith(".png")).length;
   return { library: result, counts, newScores: added.scores.filter(score => !known.has(score.id)), changed, outdated };
+}
+
+// ---- Making a backup
+
+/** LibraryRepository.schema with all upgrades; test/unit.test.mjs compares the two. */
+const SCHEMA_VERSION = 4;
+const SCHEMA = `
+CREATE TABLE scores (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    composer TEXT NOT NULL DEFAULT '',
+    arranger TEXT NOT NULL DEFAULT '',
+    instrument TEXT NOT NULL DEFAULT '',
+    musical_key TEXT NOT NULL DEFAULT '',
+    difficulty INTEGER,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    file_name TEXT NOT NULL UNIQUE,
+    date_added REAL NOT NULL,
+    last_opened REAL,
+    page_count INTEGER
+);
+CREATE TABLE collections (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL
+);
+CREATE TABLE collection_scores (
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+    PRIMARY KEY (collection_id, score_id)
+);
+CREATE INDEX collection_scores_by_score ON collection_scores(score_id);
+CREATE TABLE bookmarks (
+    id TEXT PRIMARY KEY NOT NULL,
+    score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    UNIQUE (score_id, page_index)
+);
+CREATE TABLE setlists (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE setlist_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    setlist_id TEXT NOT NULL REFERENCES setlists(id) ON DELETE CASCADE,
+    score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+);
+CREATE INDEX setlist_items_by_setlist ON setlist_items(setlist_id, position);
+CREATE INDEX setlist_items_by_score ON setlist_items(score_id);
+CREATE TABLE songs (
+    id TEXT PRIMARY KEY NOT NULL,
+    body TEXT NOT NULL,
+    transpose INTEGER NOT NULL DEFAULT 0,
+    date_added REAL NOT NULL
+);
+CREATE TABLE media (
+    id TEXT PRIMARY KEY NOT NULL,
+    score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    file_extension TEXT NOT NULL,
+    date_added REAL NOT NULL
+);
+CREATE INDEX media_by_score ON media(score_id);
+CREATE TABLE media_notes (
+    id TEXT PRIMARY KEY NOT NULL,
+    media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    time REAL NOT NULL,
+    text TEXT NOT NULL
+);
+CREATE INDEX media_notes_by_media ON media_notes(media_id);
+CREATE TABLE timing_points (
+    media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    time REAL NOT NULL,
+    page_index INTEGER NOT NULL,
+    PRIMARY KEY (media_id, time)
+);
+CREATE TABLE practice_sessions (
+    id INTEGER PRIMARY KEY,
+    score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+    started_at REAL NOT NULL,
+    seconds REAL NOT NULL
+);
+CREATE INDEX practice_sessions_by_score ON practice_sessions(score_id);
+`;
+
+/** The iPad app names PDFs like this, see ScoreFileName.swift. */
+function fileName({ id, title, file }) {
+  if (file.startsWith(`${id}-`) && !file.includes("/")) return file;
+  let safe = title.replace(/[/\\:\p{Cc}]/gu, "-");
+  while (new TextEncoder().encode(safe).length > 180) safe = [...safe].slice(0, -1).join("");
+  return `${id}-${safe}.pdf`;
+}
+
+function makeIndex(library, SQL, newID) {
+  const database = new SQL.Database();
+  try {
+    database.exec(`${SCHEMA} PRAGMA user_version = ${SCHEMA_VERSION};`);
+    const insert = (table, row) => {
+      const names = Object.keys(row);
+      database.run(`INSERT INTO ${table} (${names}) VALUES (${names.map(() => "?")})`, Object.values(row));
+    };
+    for (const s of library.scores) {
+      insert("scores", {
+        id: s.id, title: s.title, composer: s.composer, arranger: s.arranger, instrument: s.instrument, musical_key: s.key,
+        difficulty: s.difficulty, is_favorite: s.favorite ? 1 : 0, file_name: fileName(s), date_added: s.added, page_count: s.pages,
+      });
+    }
+    for (const { id, name, scoreIDs } of library.collections) {
+      insert("collections", { id, name });
+      for (const scoreID of scoreIDs) insert("collection_scores", { collection_id: id, score_id: scoreID });
+    }
+    for (const { scoreID, page, label } of library.bookmarks) insert("bookmarks", { id: newID(), score_id: scoreID, page_index: page, label });
+    for (const { id, name, notes, scoreIDs } of library.setlists) {
+      insert("setlists", { id, name, notes });
+      scoreIDs.forEach((scoreID, position) => insert("setlist_items", { id: newID(), setlist_id: id, score_id: scoreID, position }));
+    }
+    for (const { id, body, transpose, added } of library.songs) insert("songs", { id, body, transpose, date_added: added });
+    return new Blob([database.export()]);
+  } finally {
+    database.close();
+  }
+}
+
+function numberBytes(value, size) {
+  const view = new DataView(new ArrayBuffer(size));
+  if (size === 8) view.setBigUint64(0, BigInt(value)); else view.setUint32(0, value);
+  return view.buffer;
+}
+
+/** Packs files as BackupArchive.swift does. */
+export async function writeArchive(files) {
+  const parts = [HEADER];
+  for (const [path, blob] of files) {
+    const name = new TextEncoder().encode(path);
+    parts.push(numberBytes(name.length, 4), name, numberBytes(blob.size, 8), blob, numberBytes(await checksum(blob), 4));
+  }
+  parts.push(numberBytes(0xffffffff, 4), numberBytes(files.length, 4));
+  return new Blob(parts, { type: "application/octet-stream" });
+}
+
+/**
+ * A backup that the iPad app can restore. readFile gives a stored file by its path. Scores whose PDF is
+ * gone cannot be included; their titles are in `missing`.
+ */
+export async function makeBackup(library, { SQL, readFile, newID }) {
+  const files = [], missing = [];
+  for (const score of library.scores) {
+    const pdf = await readFile(score.file);
+    if (!pdf) { missing.push(score); continue; }
+    files.push([fileName(score), pdf]);
+    for (const path of inkPaths(library, score.id)) {
+      const ink = await readFile(path);
+      if (ink) files.push([path, ink]);
+    }
+  }
+  const gone = new Set(missing.map(score => score.id)), stays = id => !gone.has(id);
+  const only = groups => groups.map(group => ({ ...group, scoreIDs: group.scoreIDs.filter(stays) }));
+  const index = makeIndex({
+    ...library, scores: library.scores.filter(score => stays(score.id)), bookmarks: library.bookmarks.filter(b => stays(b.scoreID)),
+    collections: only(library.collections), setlists: only(library.setlists),
+  }, SQL, newID);
+  return { blob: await writeArchive([["score-library.sqlite", index], ...files]), missing: missing.map(score => score.title) };
 }

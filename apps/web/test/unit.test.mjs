@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import initSqlJs from "sql.js";
-import { emptyLibrary, merge, picturePath, readArchive, readBackup } from "../src/backup.js";
+import { emptyLibrary, inkPath, makeBackup, merge, picturePath, readArchive, readBackup } from "../src/backup.js";
 import { findScores } from "../src/library.js";
 import {
   displayChord, durationText, exportedText, importSong, parseDuration, readSong, setValue, transposer, wordsOf,
@@ -92,12 +92,41 @@ test("pen notes follow the backup opened last", async () => {
 
   let next = open([0, 1], { 0: 5, 1: start.pictures[id][1] });
   assert.deepEqual([next.changed, next.outdated, next.library.ink[id]], [[path(0)], [], [0, 1]], "a page was added");
+  next = merge(start, { ...library, inkFiles: { [id]: { 1: 9 } } });
+  assert.deepEqual([next.changed, next.counts.notes], [[inkPath(id, 1)], 0], "ink itself is stored too");
   next = open([1], { 1: 6 });
   assert.deepEqual([next.changed, next.outdated], [[path(1)], []], "a page was changed");
   next = open(null, null);
   assert.deepEqual([next.changed, next.outdated, next.library.ink, next.library.pictures], [[], [path(1)], {}, {}], "erased");
   next = open([1, 2], null);
   assert.deepEqual([next.changed, next.outdated, next.library], [[], [], start], "an older app without pictures");
+});
+
+test("a backup made here holds the same as the one it came from", async () => {
+  const { library, files } = await readBackup(backup, SQL);
+  const bytes = async blob => new Uint8Array(await blob.arrayBuffer());
+  let number = 0;
+  const tools = { SQL, readFile: async path => files.get(path), newID: () => `item ${number++}` };
+  const made = await makeBackup(library, tools);
+  assert.deepEqual(made.missing, []);
+  const again = await readBackup(made.blob, SQL);
+  assert.deepEqual(again.library, library);
+  for (const [path, blob] of again.files) {
+    if (!path.endsWith(".sqlite")) assert.deepEqual(await bytes(blob), await bytes(files.get(path)), path);
+  }
+  const tables = async from => {
+    const database = new SQL.Database(await bytes(from.get("score-library.sqlite")));
+    const [{ values }] = database.exec("SELECT name, sql FROM sqlite_master ORDER BY name"), version = database.exec("PRAGMA user_version")[0].values;
+    database.close();
+    return [version, ...values.map(([name, sql]) => [name, sql?.replace(/\s+/g, " ")])];
+  };
+  assert.deepEqual(await tables(again.files), await tables(files), "the same tables as the iPad app");
+
+  const lost = library.scores.find(s => s.title === "Old waltz");
+  const partial = await makeBackup(library, { ...tools, readFile: async path => path === lost.file ? undefined : files.get(path) });
+  assert.deepEqual(partial.missing, ["Old waltz"]);
+  const rest = (await readBackup(partial.blob, SQL)).library;
+  assert.deepEqual([rest.scores.length, rest.setlists[0].scoreIDs.length], [2, 2]);
 });
 
 test("search ignores accents and sorts like the iPad", async () => {

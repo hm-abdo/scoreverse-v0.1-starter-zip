@@ -1197,6 +1197,30 @@ final class BackupTests: TemporaryFolderTestCase {
         XCTAssertEqual(try new.practiceSessions().count, 1)
     }
 
+    /// The sample was written by the web version (apps/web/test/sample/make-web.mjs).
+    func testRestoresABackupFromTheWebVersion() throws {
+        var web = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { web.deleteLastPathComponent() }
+        try FileManager.default.copyItem(at: web.appendingPathComponent("web/test/web.scoreversebackup"), to: archive)
+        let repository = try LibraryRepository(directory: library)
+        XCTAssertEqual(try restore(into: repository), RestoreSummary(scores: 2, songs: 1, setlists: 1))
+        let scores = try repository.scores()
+        let etude = try XCTUnwrap(scores.first { $0.title == "Étude: 1/2" })
+        let ipad = try XCTUnwrap(scores.first { $0.title == "From the iPad" })
+        XCTAssertEqual(etude.composer, "Chopin")
+        XCTAssertEqual(etude.pageCount, 2)
+        XCTAssertTrue(etude.isFavorite)
+        XCTAssertEqual(etude.dateAdded, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(etude.fileName, "\(etude.id.uuidString)-Étude- 1-2.pdf")
+        XCTAssertEqual(try Data(contentsOf: repository.fileURL(for: etude)), Data("%PDF-etude".utf8))
+        XCTAssertEqual(try repository.setlists().first?.items.map(\.scoreID), [etude.id, ipad.id, etude.id])
+        XCTAssertEqual(try repository.collections().map(\.scoreIDs), [[etude.id]])
+        XCTAssertEqual(try repository.bookmarks(scoreID: ipad.id).map(\.label), ["Coda"])
+        XCTAssertEqual(try repository.songs().map(\.transpose), [-3])
+        XCTAssertEqual(try AnnotationStore(directory: library).load(scoreID: ipad.id, pageIndex: 1)?.drawing, Data([1, 2, 3]))
+        XCTAssertEqual(try restore(into: repository), RestoreSummary(), "A second time adds nothing")
+    }
+
     func testInkPicturesAreNotRestored() throws {
         let (old, score, _, _) = try makeFullLibrary()
         let path = LibraryRepository.inkPicturePath(scoreID: score.id, pageIndex: 2)

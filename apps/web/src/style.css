@@ -34,6 +34,7 @@ nav { display: flex; gap: 4px; margin-right: auto; }
 nav a { padding: 8px 14px; border-radius: 8px; color: #dfe6ff; }
 nav a:hover { background: #ffffff1f; }
 nav a[aria-current] { color: var(--gold); font-weight: 600; box-shadow: inset 0 -2px var(--gold); border-radius: 8px 8px 0 0; }
+#bar #backup { background: none; border-color: #ffffff80; }
 #bar .primary { background: var(--gold); border-color: var(--gold); color: var(--night); }
 
 main { flex: 1; min-height: 0; width: 100%; }
@@ -111,11 +112,11 @@ dialog .row { justify-content: flex-end; margin-top: 18px; }
 body.dropping::after { content: "Drop to add"; position: fixed; inset: 12px; border: 4px dashed var(--gold); border-radius: 18px; background: #26185ccc; color: #fff; display: grid; place-items: center; font-size: 1.6rem; z-index: 9; }
 body.playing #bar { display: none; }
 @media (max-width: 640px) {
-  #bar { gap: 6px; padding: 10px 12px; }
-  #bar .primary { padding: 0 10px; white-space: nowrap; }
+  #bar { flex-wrap: wrap; gap: 6px 8px; padding: 10px 12px 0; }
+  .brand { margin-right: auto; }
   .brand span { display: none; }
-  nav { gap: 0; }
-  nav a { padding: 8px 7px; }
+  nav { order: 1; width: 100%; }
+  nav a { padding: 8px 10px; }
   .page, .song { padding-left: 16px; padding-right: 16px; }
   .song-bar { padding: 8px 12px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }

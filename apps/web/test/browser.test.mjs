@@ -1,6 +1,6 @@
 // Drives the finished file in a browser (BROWSER=firefox or webkit for others), opened from disk as a user would.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test, { after, afterEach, before, beforeEach } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -206,6 +206,29 @@ test("a song changes key, scrolls and is saved to a file", async () => {
   await button("Save file").click();
   // WebKit on Linux replaces the space.
   assert.match((await saving).suggestedFilename(), /^Amazing[ _]Grace\.cho$/);
+});
+
+test("a saved backup brings everything to another browser", async () => {
+  await openBackup();
+  await add({ name: "tune.txt", mimeType: "text/plain", buffer: Buffer.from("G   C\nHello world") });
+  await page.getByText("Added 1 song.").waitFor();
+  await button("Save backup").click();
+  await shoot("09-save-backup");
+  const saving = page.waitForEvent("download");
+  await button("Save file").click();
+  const download = await saving;
+  assert.match(download.suggestedFilename(), /^SCOREVERSE[ _]\d{4}-\d\d-\d\d\.scoreversebackup$/);
+  const other = await browser.newContext(), first = page;
+  try {
+    page = await other.newPage();
+    await page.goto(app);
+    assert.equal(await button("Save backup").isVisible(), false);
+    await add({ name: "copy.scoreversebackup", mimeType: "", buffer: readFileSync(await download.path()) });
+    await page.getByText("Added 3 scores, 2 songs, 1 setlist, pen notes on 1 page.").waitFor();
+  } finally {
+    page = first;
+    await other.close();
+  }
 });
 
 test("bad files are explained and nothing is added", async () => {
