@@ -18,8 +18,8 @@ iPhone simulator; results are on the repository's Actions page.
 | **V0.10** hands-free page turns by moving the head | Yes | Core and UI tests passed on both with a simulated head. Camera and real playing: not tested |
 | **V0.11** pedals and head movements in songs, app icon | Yes | Core and UI tests passed on both |
 | **V0.8** web version in one file: iPad backups, PDFs, setlists, songs with chords | Yes | Rules compared with the iPad app's own output: passed. Browser tests passed in Chromium, Firefox and Safari's engine. A backup from a real iPad: not tried |
-| **V0.12** Pencil notes in the web version, through pictures in the backup | Yes | Core and web tests passed. Simulator test with real PencilKit ink: not run yet |
-| **V0.13** web version saves backups, which move music from a computer to the iPad | Yes | Core and web tests passed; the iPad app's restore code accepts them. On a real iPad: not tried |
+| **V0.12** Pencil notes in the web version, through pictures in the backup | Yes | Core, simulator (with PencilKit ink) and web tests passed. Ink from a real Pencil: not tried |
+| **V0.13** web version saves backups, which move music from a computer to the iPad | Yes | Core, simulator, UI and web tests passed; the iPad app's restore code accepts them. On a real iPad: not tried |
 | Accounts and sync | No: needs a choice of online service | – |
 
 ## Only a real device can confirm
