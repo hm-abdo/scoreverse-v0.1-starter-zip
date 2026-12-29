@@ -33,6 +33,9 @@ iPhone simulator; results are on the repository's Actions page.
 - Hands-free: the camera, light, glasses, and how often a page turns by mistake while really playing. The goal
   is less than one false turn in 30 minutes; so far only simulated swaying has been tried.
 - Large PDFs: speed and memory.
+- Songs that scroll: one of the last two iPhone test runs failed although the song reached its end. In its
+  recording the picture froze for some seconds just before the end, probably because the simulator stalled.
+  Watch for a pause near the end of a song.
 
 ## Known limitations
 
