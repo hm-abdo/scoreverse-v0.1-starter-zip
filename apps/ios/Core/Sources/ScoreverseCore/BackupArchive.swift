@@ -25,6 +25,11 @@ public enum BackupArchive {
         /// Where the file goes, relative to the library folder.
         public var path: String
         public var source: URL
+
+        public init(path: String, source: URL) {
+            self.path = path
+            self.source = source
+        }
     }
 
     private static let header = Data("SCOREVERSE-BACKUP-1\n".utf8)
