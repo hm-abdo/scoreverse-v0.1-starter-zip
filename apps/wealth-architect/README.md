@@ -13,7 +13,7 @@ A private web app to learn five capabilities, run projects and businesses, pract
 | Projects | Objectives, deadlines, tasks, notes, files, results and profit per hour |
 | Business lab | Idea generator, niches, competitors, personas, canvas, marketing, projections, pricing, funnels, results |
 | Agent | Carries out work you describe: plans, projects, tasks, automations and emails. Waits for your approval before anything is sent, switched on, overwritten or recorded as money |
-| Skills | Instructions the agent follows for one kind of work. Nine are included; change them or add your own |
+| Skills | Instructions the agent follows for one kind of work. Ten are included; change them or add your own |
 | Automations | Visual editor that connects steps, runs them by hand, by web request or on a schedule, and records every run |
 | Investments | Casablanca and crypto, kept apart: watchlists, simulated portfolios, risk checks, journal, company ratios, dividends, strategy tests, regulation log |
 | Finances | Income, expenses, savings, assets, debts, net worth, targets, goals, CSV import and export |
@@ -78,7 +78,7 @@ All of these stay on the server. Never commit `.env.local` or give a variable th
 
 ### Skills
 
-- Included: sales message or offer, week of social media posts, video script, client proposal, customer reply in French, Arabic or Darija, first client, automation design, investment check, and weekly review. Their originals are in `src/content/skills.ts`.
+- Included: sales message or offer, week of social media posts, video script, client proposal, customer reply in French, Arabic or Darija, first client, AI visibility check, automation design, investment check, and weekly review. Their originals are in `src/content/skills.ts`.
 - With each message the agent gets the names and descriptions of the skills that are on. It opens the full instructions only when a skill fits or when you choose it. This also works for *Give to the agent* in automations.
 - The same skills for Claude itself are in `claude-plugin/`, with one more about this project. After changing `src/content/skills.ts`, run `npm run skills`.
 - A skill cannot give the agent new permissions. Approvals stay the same.

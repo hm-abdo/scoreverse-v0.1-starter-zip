@@ -451,7 +451,7 @@ if (shots) await Promise.all([["desktop", 1440, 1000], ["phone", 390, 844]].map(
 // ---- Agent
 const skill = (name) => page.getByRole("article", { name, exact: true });
 await test("skills can be changed, restored, switched off and added", async () => {
-  await go("/skills"); assert.equal(await page.getByRole("article").count(), 9);
+  await go("/skills"); assert.equal(await page.getByRole("article").count(), 10);
   await save("Edit", { Instructions: "MY OWN TEXT for proposals" }, { scope: skill("Client proposal") }); await sees("Changed by you");
   await skill("Video script").getByRole("button", { name: "Switch off" }).click(); await skill("Video script").getByRole("button", { name: "Switch on" }).waitFor();
   await save("Edit", { Name: "Video text" }, { scope: skill("Video script") }); await skill("Video text").getByText("Off", { exact: true }).waitFor();

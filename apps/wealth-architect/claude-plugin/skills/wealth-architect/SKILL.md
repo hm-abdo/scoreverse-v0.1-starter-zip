@@ -41,6 +41,7 @@ These shares can be changed. They divide learning time, never money.
 - The agent works inside the app. It may read, add tasks, projects and notes, and create automations switched off. Sending email, reading finances, recording money, and changing, switching or running an automation wait for approval.
 - When an automation starts the agent, it only reads and adds tasks alone, because the text can come from strangers.
 - Skills guide the agent but never give it new permissions.
+- First client: lead with prepared replies to new requests that a person approves. The AI visibility check (B2AI) is a free door opener, not the main offer. Estate agencies were suggested as the first type of client; the user has not confirmed this.
 - For hosting, a small server was recommended over Vercel, because schedules run there without extra setup.
 
 ## Working on the code
