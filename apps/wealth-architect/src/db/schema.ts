@@ -392,3 +392,15 @@ export const agentActions = table("agent_actions", {
   result: text("result").notNull().default(""),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("agent_action_once").on(t.threadId, t.toolUseId), index("agent_actions_user").on(t.userId, t.status)]);
+
+/** The user's own skills, and their changes to a starter skill (then `starter` holds its id). */
+export const agentSkills = table("agent_skills", {
+  id: id(),
+  userId: userId(),
+  starter: text("starter"),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  instructions: text("instructions").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("agent_skill_starter").on(t.userId, t.starter)]);

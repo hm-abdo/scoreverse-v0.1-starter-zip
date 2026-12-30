@@ -29,6 +29,13 @@
       "when": 1798591082619,
       "tag": "0003_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798592903036,
+      "tag": "0004_skills",
+      "breakpoints": true
     }
   ]
 }

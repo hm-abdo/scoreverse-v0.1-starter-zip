@@ -12,6 +12,7 @@ import { UserError } from "../action";
 import { enqueue, execute, sampleInput } from "../automation/engine";
 import { emailReady, records, sendEmail } from "../automation/steps";
 import { findAutomation, setEnabled, updateAutomation } from "../automation/store";
+import { readSkills } from "./skills";
 import { getBalance, getGoals, getSettings } from "../data";
 
 type Tool<S extends z.ZodType = z.ZodType> = {
@@ -40,6 +41,12 @@ const ownProject = async (projectId: string, userId: string) => {
 };
 const automationName = async (automationId: string, userId: string) => (await findAutomation(automationId, userId)).name;
 
+const openSkill = async (skill: string, userId: string) => {
+  const found = (await readSkills(userId)).find((s) => s.id === skill && s.enabled);
+  if (!found) throw new UserError("There is no such skill, or it is switched off.");
+  return found;
+};
+
 export const TOOLS: Record<string, Tool> = {
   get_setup: tool({
     about: "Shows which services are connected on the server (email, saved keys), so you know what can work. Keys themselves are never visible.",
@@ -48,6 +55,11 @@ export const TOOLS: Record<string, Tool> = {
       today: today(), ai: true, email: emailReady() ? "connected" : "not connected: the user must set SMTP_URL and MAIL_FROM on the server",
       savedKeys: await (await getDb()).select({ name: automationSecrets.name, host: automationSecrets.host }).from(automationSecrets).where(eq(automationSecrets.userId, userId)),
     }),
+  }),
+  use_skill: tool({
+    about: "Opens one of the skills named in <context>: the user's instructions for a kind of work. Open the fitting skill before you start such work.",
+    input: z.object({ skill: z.string().max(40).describe("The id from the list") }), level: "read", summary: async ({ skill }, u) => `Used the skill "${(await openSkill(skill, u)).name}"`,
+    run: async ({ skill }, userId) => { const { name, instructions } = await openSkill(skill, userId); return { name, instructions }; },
   }),
   read_records: tool({
     about: "Reads the user's open tasks, planned and active projects, or study sessions of the last seven days.",

@@ -47,9 +47,10 @@ const stub = createServer((req, res) => {
       const call = (name, i) => ({ type: "tool_use", id: `toolu_${aiRequests.length}_${name}`, name, input: i });
       const email = { to: "client@example.com", subject: "Your request", text: "Hello Nadia,\nthank you." };
       const blocks = last.some((b) => b.type === "tool_result") ? [{ type: "text", text: `Finished after ${last.length} results.` }]
+        : /WITHSKILL/.test(asked) ? [call("use_skill", { skill: /user chose the skill (\S+)/.exec(asked)?.[1] ?? "social-week" })]
         : /EMAIL/.test(asked) ? [{ type: "thinking", thinking: "", signature: `sig-${n}` }, { type: "text", text: "I will prepare it." }, call("create_tasks", { tasks: [{ title: "Follow up with Nadia", due_in_days: 2 }], project_id: null }), call("send_email", email)]
         : /BUILD/.test(asked) ? [call("create_automation", { name: "Built by the agent", description: "", steps: [{ key: "trigger", type: "webhook", name: "Form", config: {}, after: [] }, { key: "task", type: "task", name: "Add it", config: { title: "Call {{trigger.body.name}}" }, after: [{ step: "trigger", path: "next" }] }] }), call("read_records", { what: "tasks" }), call("send_email", { to: 5 }), call("delete_everything", {})]
-        : /SWITCH/.test(asked) ? [call("switch_automation", { automation_id: /[0-9a-f-]{36}/.exec(asked)[0], on: true }), call("read_finances", { reason: "Budget" })]
+        : /SWITCH/.test(asked) ? [call("switch_automation", { automation_id: /(?<=SWITCH )[0-9a-f-]{36}/.exec(asked)[0], on: true }), call("read_finances", { reason: "Budget" })]
         : /STRANGER/.test(asked) ? [call("create_project", { title: "Sneaky", pillar: "ai", objective: "x", deadline: null, notes: "" }), call("send_email", email)]
         : [{ type: "text", text: "What should I do?" }];
       send("message_start", { message: { id: "msg_a", type: "message", role: "assistant", model: input.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
@@ -448,12 +449,30 @@ if (shots) await Promise.all([["desktop", 1440, 1000], ["phone", 390, 844]].map(
 }));
 
 // ---- Agent
+const skill = (name) => page.getByRole("article", { name, exact: true });
+await test("skills can be changed, restored, switched off and added", async () => {
+  await go("/skills"); assert.equal(await page.getByRole("article").count(), 9);
+  await save("Edit", { Instructions: "MY OWN TEXT for proposals" }, { scope: skill("Client proposal") }); await sees("Changed by you");
+  await skill("Video script").getByRole("button", { name: "Switch off" }).click(); await skill("Video script").getByRole("button", { name: "Switch on" }).waitFor();
+  await save("Edit", { Name: "Video text" }, { scope: skill("Video script") }); await skill("Video text").getByText("Off", { exact: true }).waitFor();
+  await skill("Video text").getByRole("button", { name: "Restore original" }).click(); await dialog.locator("button.btn-main").click(); await skill("Video script").getByRole("button", { name: "Switch off" }).waitFor();
+  await skill("Video script").getByRole("button", { name: "Switch off" }).click(); await skill("Video script").getByRole("button", { name: "Switch on" }).waitFor();
+  await save("New skill", { Name: "Meeting notes", "When to use it": "Turn notes into tasks.", Instructions: "Find decisions. Create tasks." }); await skill("Meeting notes").waitFor();
+  if (shots) for (const [name, width, height] of [["desktop", 1440, 1000], ["phone", 390, 844]]) { const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, storageState: await context.storageState() }), p = await c.newPage(); await open(p, "/skills"); await p.screenshot({ path: path.join(shots, `skills-${name}.png`) }); await c.close(); }
+});
+await test("the agent opens the chosen skill and never one that is off", async () => {
+  await skill("Client proposal").getByRole("link", { name: "Use" }).click(); await page.waitForURL(/skill=client-proposal/); await page.getByLabel("Skill", { exact: true }).waitFor();
+  await page.getByLabel("Message to the agent").fill("WITHSKILL please"); await press("Send"); await sees('Used the skill "Client proposal"'); await sees("Finished after 1 results.");
+  const last = aiRequests.at(-1).input; assert.match(JSON.stringify(last.messages.at(-1)), /MY OWN TEXT/); const told = last.messages[0].content[0].text; assert.match(told, /Meeting notes/); assert.ok(!told.includes("Video script") && !told.includes("MY OWN TEXT"));
+  assert.ok(!(await page.locator("main").innerText()).includes("Skills you can open")); assert.equal(await page.getByLabel("Skill", { exact: true }).inputValue(), "");
+  await go("/skills"); await skill("Meeting notes").getByRole("button", { name: "Delete" }).click(); await dialog.locator("button").filter({ hasText: /Delete/ }).last().click(); await skill("Meeting notes").waitFor({ state: "detached" });
+});
 const tell = async (text) => { await page.getByLabel("Message to the agent").fill(text); await press("Send"); };
 const agentRequests = () => aiRequests.filter((r) => r.input.tools).map((r) => r.input);
 const same = (a, b) => assert.deepEqual(b.messages.slice(0, a.messages.length), a.messages);
 let agentThread;
 await test("the agent works, and an email waits for approval", async () => {
-  mails.length = 0; await go("/agent"); await tell("EMAIL Nadia"); await sees("Needs your approval"); agentThread = new URL(page.url()).searchParams.get("thread");
+  const before = agentRequests().length; mails.length = 0; await go("/agent"); await tell("EMAIL Nadia"); await sees("Needs your approval"); agentThread = new URL(page.url()).searchParams.get("thread");
   await sees("thank you."); assert.deepEqual(await page.getByRole("region", { name: /Send an email/ }).locator("dt").allInnerTexts(), ["To", "Subject", "Text"]); assert.equal(mails.length, 0); assert.ok((await taskTitles()).includes("Follow up with Nadia")); assert.ok(await page.getByRole("button", { name: "Send" }).isDisabled());
   await go("/"); await sees(/waiting for a decision/); await go(`/agent?thread=${agentThread}`);
   if (shots) for (const [name, width, height] of [["desktop", 1440, 1000], ["phone", 390, 844]]) { const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, storageState: await context.storageState() }), p = await c.newPage(); await open(p, `/agent?thread=${agentThread}`); await p.waitForTimeout(400); await p.screenshot({ path: path.join(shots, `agent-${name}.png`), fullPage: name === "phone" }); await c.close(); }
@@ -462,7 +481,7 @@ await test("the agent works, and an email waits for approval", async () => {
   assert.equal((await context.request.post(`${base}/api/agent/actions/${action.id}`, { headers: { origin: base }, data: { approve: true } })).status(), 409); assert.equal(mails.length, 1);
   await tell("EMAIL again"); await sees("Needs your approval"); await fill(page, { "What should be different?": "Too short" }); assert.ok(await page.getByRole("button", { name: "Approve" }).isDisabled());
   await press("Decline"); await page.getByText("Finished after 2 results.").nth(1).waitFor(); assert.equal(mails.length, 1);
-  const r = agentRequests(); for (let i = 1; i < r.length; i++) same(r[i - 1], r[i]);
+  const r = agentRequests().slice(before); for (let i = 1; i < r.length; i++) same(r[i - 1], r[i]);
   assert.ok(r.every((x) => x.system === r[0].system && JSON.stringify(x.tools) === JSON.stringify(r[0].tools))); assert.equal(r.at(-1).messages[1].content[0].signature, "sig-1");
   assert.match(JSON.stringify(r.at(-1).messages.at(-1)), /Too short/);
 });
@@ -482,11 +501,14 @@ await test("a stranger's request is prepared by the agent but nothing happens al
   await page.getByRole("region", { name: /Sneaky/ }).waitFor({ state: "detached" }); await press("Approve"); await sees("Finished after 2 results."); assert.equal(mails.length, 1); assert.ok(!(await count()).b.tables.projects.some((p) => p.title === "Sneaky"));
 });
 await test("the agent explains a failure and can try again", async () => {
-  await go("/agent"); await tell("FAIL now"); await sees(/refused the API key/); await press("Try again"); await sees(/refused the API key/); await tell("Hello"); await sees(/refused the API key/);
+  await go("/agent"); await tell("FAIL now"); await sees(/refused the API key/);
+  const box = page.getByLabel("Message to the agent"); await box.fill("My next message"); await page.getByRole("link", { name: "FAIL now" }).waitFor(); await page.waitForTimeout(300); assert.equal(await box.inputValue(), "My next message");
+  await page.getByRole("link", { name: "New conversation" }).click(); await page.getByText("refused the API key").waitFor({ state: "detached" }); assert.equal(await box.inputValue(), "");
+  await page.getByRole("link", { name: "FAIL now" }).click(); await sees(/refused the API key/); const asked = agentRequests().length; await press("Try again"); await until(() => agentRequests().length > asked, "the second try"); await sees(/refused the API key/); await tell("Hello"); await sees(/refused the API key/);
 });
 
 // ---- Layout on every page
-const pages = ["/", "/roadmap", "/learn", "/learn/bvc", "/learn/lesson/crypto-morocco", `/learn/quiz/${PILLARS[0].modules[0].id}`, "/learn/certificate/crypto", "/mentor", "/agent", `/agent?thread=${agentThread}`, "/projects", `/projects/${projectId}`, "/automations", ...Object.values(flows).map((id) => `/automations/${id}`), "/business", "/business/ideas", `/business/${ventureId}`, `/business/${ventureId}?tool=canvas`, `/business/${ventureId}?tool=projection`, "/invest", "/invest/bvc", "/invest/bvc?view=portfolio", "/invest/bvc?view=compare", "/invest/bvc/IAM", "/invest/crypto", "/invest/crypto?view=journal", "/invest/crypto?view=tools", "/invest/crypto?view=rules", "/finance", "/finance?view=entries", "/finance?view=balance", "/finance?view=import", "/performance", "/settings", "/search?q=price"];
+const pages = ["/", "/roadmap", "/learn", "/learn/bvc", "/learn/lesson/crypto-morocco", `/learn/quiz/${PILLARS[0].modules[0].id}`, "/learn/certificate/crypto", "/mentor", "/skills", "/agent", `/agent?thread=${agentThread}`, "/projects", `/projects/${projectId}`, "/automations", ...Object.values(flows).map((id) => `/automations/${id}`), "/business", "/business/ideas", `/business/${ventureId}`, `/business/${ventureId}?tool=canvas`, `/business/${ventureId}?tool=projection`, "/invest", "/invest/bvc", "/invest/bvc?view=portfolio", "/invest/bvc?view=compare", "/invest/bvc/IAM", "/invest/crypto", "/invest/crypto?view=journal", "/invest/crypto?view=tools", "/invest/crypto?view=rules", "/finance", "/finance?view=entries", "/finance?view=balance", "/finance?view=import", "/performance", "/settings", "/search?q=price"];
 await test("no page scrolls sideways on desktop, tablet or phone", async () => {
   const wide = [];
   await Promise.all([["desktop", 1360, 900], ["tablet", 820, 1180], ["phone", 375, 812]].map(async ([name, width, height]) => {

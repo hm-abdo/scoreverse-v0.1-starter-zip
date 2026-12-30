@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentAction, AgentStep, AgentView } from "@/lib/agent";
 import { stepType } from "@/lib/automation";
@@ -15,10 +15,27 @@ const STARTERS = [
 const STATUS = { pending: "Waiting for you", approved: "Approved", running: "Working", done: "Done", failed: "Failed", declined: "Not done" } as const;
 const LABELS: Record<string, string> = { to: "To", subject: "Subject", text: "Text", reason: "Reason", date: "Date", kind: "Type", amount: "Amount", category: "Category", description: "Description", title: "Title", objective: "Objective", deadline: "Deadline", notes: "Notes", name: "Name", pillar: "Pillar", on: "Switch on" };
 
-export function AgentChat({ initial, ready }: { initial: AgentView | null; ready: boolean }) {
+type Props = { initial: AgentView | null; ready: boolean; skills: { id: string; name: string }[]; chosen: string };
+
+/** Starts afresh when another conversation is opened, but not when a new one gets its address: that would lose what is being typed. */
+export function AgentChat(props: Props) {
+  const params = useSearchParams();
+  const now = params.get("thread") ?? `new-${params.get("skill") ?? ""}`;
+  const [seen, setSeen] = useState(now);
+  const [made, setMade] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  if (now !== seen) {
+    setSeen(now); setMade(null);
+    if (now !== made) setRound(round + 1);
+  }
+  return <Chat key={round} {...props} onCreated={setMade} />;
+}
+
+function Chat({ initial, ready, skills, chosen, onCreated }: Props & { onCreated: (id: string) => void }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [text, setText] = useState("");
+  const [skill, setSkill] = useState(chosen);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -48,17 +65,20 @@ export function AgentChat({ initial, ready }: { initial: AgentView | null; ready
       const result = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!response.ok) { setError(result.error ?? "This did not work. Try again."); return null; }
       const thread = result.id ?? id!;
+      if (!id) onCreated(thread);
       if (!id) window.history.replaceState(null, "", `/agent?thread=${thread}`);
-      await load(thread);
+      const next = await load(thread);
+      // The list of conversations and their states comes from the server.
+      if (!id || next.status !== "working") router.refresh();
       return result;
     } catch { setError("The server could not be reached. Try again."); return null; } finally { setSending(false); }
   }
-  const send = async () => { const message = text.trim(); if (message && !blocked && (await request("/api/agent", "POST", { threadId: id ?? null, message }))) setText(""); };
+  const send = async () => { const message = text.trim(); if (message && !blocked && (await request("/api/agent", "POST", { threadId: id ?? null, message, skill: skill || null }))) { setText(""); setSkill(""); } };
   const blocked = sending || working || view?.status === "waiting" || !ready;
 
   return (
     <div>
-      {!view && <div className="mb-5 flex flex-wrap gap-2">{STARTERS.map(([label, prompt]) => <button key={label} type="button" className="btn" onClick={() => { setText(prompt); box.current?.focus(); }}>{label}</button>)}</div>}
+      {!view && !chosen && <div className="mb-5 flex flex-wrap gap-2">{STARTERS.map(([label, prompt]) => <button key={label} type="button" className="btn" onClick={() => { setText(prompt); box.current?.focus(); }}>{label}</button>)}</div>}
       <ol className="space-y-5">
         {view?.items.map((item, i) => (
           <li key={i}>
@@ -74,7 +94,11 @@ export function AgentChat({ initial, ready }: { initial: AgentView | null; ready
       <form className="mt-6 rounded-panel border border-edge bg-panel p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <label htmlFor="message" className="sr-only">Message to the agent</label>
         <textarea ref={box} id="message" rows={4} maxLength={30000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} placeholder="What should the agent do?" className="w-full resize-y bg-transparent p-1 outline-none placeholder:text-soft/70" />
-        <div className="mt-2 flex justify-end">{working ? <button type="button" className="btn" disabled={sending} onClick={() => void request(`/api/agent/${id}`, "DELETE")}>Stop</button> : <button className="btn btn-main" disabled={blocked || !text.trim()}>Send</button>}</div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <label className="flex min-w-0 items-center gap-2 text-sm text-soft">Skill
+            <select aria-label="Skill" className="field max-w-64 py-1.5" value={skill} onChange={(e) => setSkill(e.target.value)}><option value="">Agent decides</option>{skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          </label>
+          {working ? <button type="button" className="btn" disabled={sending} onClick={() => void request(`/api/agent/${id}`, "DELETE")}>Stop</button> : <button className="btn btn-main" disabled={blocked || !text.trim()}>Send</button>}</div>
       </form>
     </div>
   );

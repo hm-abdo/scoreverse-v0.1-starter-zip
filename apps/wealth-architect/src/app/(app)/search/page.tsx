@@ -6,6 +6,7 @@ import { LESSONS } from "@/content";
 import { getDb } from "@/db";
 import * as s from "@/db/schema";
 import { date } from "@/lib/format";
+import { getSkills } from "@/server/agent/skills";
 import { requireUser } from "@/server/auth";
 
 export const metadata: Metadata = { title: "Search" };
@@ -38,6 +39,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       { title: "Projects", items: projects.map((p) => ({ href: `/projects/${p.id}`, title: p.title, detail: p.status })) },
       { title: "Businesses", items: [...ventures.map((v) => ({ href: `/business/${v.id}`, title: v.name, detail: v.model })), ...docs.map((d) => ({ href: `/business/${d.ventureId}?tool=${d.kind}`, title: d.title, detail: "Business document" }))] },
       { title: "Automations", items: flows.map((a) => ({ href: `/automations/${a.id}`, title: a.name, detail: a.enabled ? "On" : "Off" })) },
+      { title: "Skills", items: (await getSkills(user.id)).filter((x) => `${x.name} ${x.description} ${x.instructions}`.toLowerCase().includes(lower)).slice(0, LIMIT).map((x) => ({ href: "/skills", title: x.name, detail: x.enabled ? "On" : "Off" })) },
       { title: "Watchlists", items: assets.map((a) => ({ href: `/invest/${a.market}/${encodeURIComponent(a.symbol)}`, title: `${a.symbol}, ${a.name}`, detail: a.market === "bvc" ? "Casablanca" : "Crypto" })) },
       { title: "Journal", items: journal.map((j) => ({ href: `/invest/${j.market}?view=journal`, title: j.title, detail: date(j.date) })) },
       { title: "Tasks", items: tasks.map((t) => ({ href: t.projectId ? `/projects/${t.projectId}` : "/", title: t.title, detail: t.doneOn ? "Done" : t.due ? `Due ${date(t.due)}` : "Open" })) },
@@ -47,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const found = groups.filter((g) => g.items.length);
   return (
     <>
-      <PageHeader title="Search" intro="Lessons, notes, projects, businesses, automations, watchlists, journal, tasks and financial entries." />
+      <PageHeader title="Search" intro="Lessons, notes, projects, businesses, automations, skills, watchlists, journal, tasks and financial entries." />
       <form role="search" className="mb-6 flex max-w-2xl gap-2"><label className="sr-only" htmlFor="q">Search for</label><input id="q" name="q" type="search" autoFocus defaultValue={q} className="field" /><button className="btn btn-main">Search</button></form>
       {q && !found.length && <Empty>Nothing found for “{q}”.</Empty>}
       <div className="grid gap-5 lg:grid-cols-2">

@@ -14,7 +14,7 @@ const TABLES: Record<string, PgTable & { userId: AnyPgColumn }> = {
   assets: s.assets, prices: s.prices, financials: s.financials, dividends: s.dividends, portfolios: s.portfolios, trades: s.trades, journal: s.journal, regulationChecks: s.regulationChecks,
   automations: s.automations,
   mentorThreads: s.mentorThreads, mentorMessages: s.mentorMessages,
-  agentThreads: s.agentThreads, agentMessages: s.agentMessages, agentActions: s.agentActions,
+  agentSkills: s.agentSkills, agentThreads: s.agentThreads, agentMessages: s.agentMessages, agentActions: s.agentActions,
 };
 const REFERENCES = new Set(["projectId", "ventureId", "assetId", "portfolioId", "threadId"]);
 const APP = "wealth-architect-2036";

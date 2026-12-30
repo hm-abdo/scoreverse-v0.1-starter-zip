@@ -10,17 +10,19 @@ import { getDb } from "@/db";
 import { agentThreads } from "@/db/schema";
 import { deleteAgentThread } from "@/server/actions/agent";
 import { view } from "@/server/agent/loop";
+import { getSkills } from "@/server/agent/skills";
 import { requireUser } from "@/server/auth";
 import { mentorEnabled } from "@/server/mentor";
 
 export const metadata: Metadata = { title: "Agent" };
 
-export default async function AgentPage({ searchParams }: { searchParams: Promise<{ thread?: string }> }) {
+export default async function AgentPage({ searchParams }: { searchParams: Promise<{ thread?: string; skill?: string }> }) {
   const user = await requireUser();
-  const { thread = "" } = await searchParams;
+  const { thread = "", skill = "" } = await searchParams;
   const current = z.uuid().safeParse(thread).success ? await view(thread, user.id) : null;
   if (thread && !current) notFound();
   const threads = await (await getDb()).select().from(agentThreads).where(eq(agentThreads.userId, user.id)).orderBy(desc(agentThreads.updatedAt)).limit(50);
+  const skills = (await getSkills(user.id)).filter((s) => s.enabled).map(({ id, name }) => ({ id, name }));
   const ready = mentorEnabled();
   return (
     <>
@@ -30,8 +32,8 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
       {!ready && <div className="mb-6"><Notice tone="info" title="The agent is not connected yet">Add an Anthropic API key as ANTHROPIC_API_KEY on the server and restart the app.</Notice></div>}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
-          <AgentChat key={current?.id ?? "new"} initial={current} ready={ready} />
-          <p className="mt-3 max-w-[70ch] text-xs text-soft">Your messages and the records the agent reads are sent to Anthropic, at your cost. Financial totals are only read after you approve. The agent can make mistakes, so read what you approve.</p>
+          <AgentChat initial={current} ready={ready} skills={skills} chosen={skills.some((s) => s.id === skill) ? skill : ""} />
+          <p className="mt-3 max-w-[70ch] text-xs text-soft">Your messages, your skills and the records the agent reads are sent to Anthropic, at your cost. Financial totals are only read after you approve. The agent can make mistakes, so read what you approve.</p>
         </div>
         <Panel title="Conversations" className="self-start">
           {threads.length ? (
