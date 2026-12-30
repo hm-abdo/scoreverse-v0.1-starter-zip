@@ -12,6 +12,7 @@ A private web app to learn five capabilities, run projects and businesses, pract
 | Mentor | Recommended next lesson, knowledge gaps and weekly plan without AI; conversations with an Anthropic API key |
 | Projects | Objectives, deadlines, tasks, notes, files, results and profit per hour |
 | Business lab | Idea generator, niches, competitors, personas, canvas, marketing, projections, pricing, funnels, results |
+| Agent | Carries out work you describe: plans, projects, tasks, automations and emails. Waits for your approval before anything is sent, switched on, overwritten or recorded as money |
 | Automations | Visual editor that connects steps, runs them by hand, by web request or on a schedule, and records every run |
 | Investments | Casablanca and crypto, kept apart: watchlists, simulated portfolios, risk checks, journal, company ratios, dividends, strategy tests, regulation log |
 | Finances | Income, expenses, savings, assets, debts, net worth, targets, goals, CSV import and export |
@@ -64,6 +65,15 @@ All of these stay on the server. Never commit `.env.local` or give a variable th
 - **Failures:** a failed run that you did not start yourself leaves a task on your dashboard. A run interrupted by a restart is marked as failed and not repeated, so emails are not sent twice.
 - **Limits:** 60 steps per automation, 300 steps and about four minutes per run, 100 items per list, 256 KB per web request.
 - With `ALLOW_SIGNUPS=true`, other accounts can send emails from your address and use your AI key.
+
+### Agent
+
+- Needs `ANTHROPIC_API_KEY`, and the email settings for sending. It uses more tokens than the mentor, because each action is another request.
+- **Without asking:** reads tasks, projects, study time and automations; adds tasks, projects and notes; marks a task as done; creates automations, always switched off.
+- **Only after you approve:** sends email, reads financial totals, records income or expenses, changes, switches or runs an automation. You see the full content, and exactly that is carried out.
+- **It cannot** delete anything, see saved keys, browse the web, or change the app itself.
+- The automation step *Give to the agent* starts it by itself. There it only reads and adds tasks alone; everything else waits for you, because the text can come from strangers. You find a task on the dashboard when it needs a decision.
+- An action interrupted by a restart is reported as uncertain and not repeated. After restoring a backup, nothing that was waiting is carried out.
 
 ### AI mentor
 
@@ -150,7 +160,7 @@ Next.js (App Router), React, TypeScript, Tailwind CSS, Drizzle with PostgreSQL, 
 src/content/      curriculum, roadmap, company list, regulation notes, business tool forms
 src/lib/          calculations without side effects, with unit tests
 src/db/           schema and connection
-src/server/       sign-in, data access, server actions, backup, mentor, automation engine
+src/server/       sign-in, data access, server actions, backup, mentor, automation engine, agent
 src/components/   shared interface parts
 src/app/          pages and API routes
 drizzle/          database migrations

@@ -6,16 +6,10 @@ import { z } from "zod";
 import { AUTOMATION_TEMPLATES, BLANK } from "@/content/automation-templates";
 import { getDb } from "@/db";
 import { automations, automationSecrets } from "@/db/schema";
-import { check, graphSchema, structure, type Graph } from "@/lib/automation";
-import { action, f, UserError } from "../action";
-import { dueAt } from "../automation/engine";
+import { graphSchema } from "@/lib/automation";
+import { action, f } from "../action";
 import { encrypt } from "../automation/secrets";
-import { needs } from "../automation/steps";
-
-function assertReady(graph: Graph) {
-  const problem = check(graph)[0]?.text ?? graph.nodes.map((n) => needs(n.type)).find(Boolean);
-  if (problem) throw new UserError(problem);
-}
+import { setEnabled, updateAutomation } from "../automation/store";
 
 export const createAutomation = action(z.object({ template: z.string().default("") }), async ({ template }, user) => {
   const t = AUTOMATION_TEMPLATES.find((x) => x.id === template);
@@ -25,27 +19,13 @@ export const createAutomation = action(z.object({ template: z.string().default("
 
 const graphField = z.string().max(1_000_000).transform((text, ctx) => { try { return JSON.parse(text) as unknown; } catch { ctx.addIssue("The automation could not be read."); return z.NEVER; } }).pipe(graphSchema);
 export const saveAutomation = action(z.object({ id: f.id, name: f.text("Name", 100), dailyLimit: f.number("Runs per day", 1, 5000).pipe(z.number().int("Runs per day must be a whole number.")), graph: graphField }), async ({ id, ...input }, user) => {
-  const wrong = structure(input.graph);
-  if (wrong) throw new UserError(wrong);
-  const db = await getDb();
-  const mine = and(eq(automations.id, id), eq(automations.userId, user.id));
-  const [old] = await db.select({ enabled: automations.enabled }).from(automations).where(mine);
-  if (!old) throw new UserError("This automation no longer exists.");
-  if (old.enabled) try { assertReady(input.graph); } catch (e) { throw e instanceof UserError ? new UserError(`Not saved, because this automation is on. ${e.message} Fix this or switch it off first.`) : e; }
-  await db.update(automations).set({ ...input, nextRunAt: old.enabled ? dueAt(input.graph) : null }).where(mine);
+  await updateAutomation(id, user.id, input);
   return "Saved.";
 });
 
 export const switchAutomation = action(z.object({ id: f.id, enabled: z.enum(["true", "false"]) }), async ({ id, enabled }, user) => {
-  const db = await getDb();
-  const mine = and(eq(automations.id, id), eq(automations.userId, user.id));
-  const [row] = await db.select().from(automations).where(mine);
-  if (!row) throw new UserError("This automation no longer exists.");
-  const on = enabled === "true";
-  const graph = graphSchema.safeParse(row.graph);
-  if (on) { if (!graph.success) throw new UserError("This automation is damaged."); assertReady(graph.data); }
-  await db.update(automations).set({ enabled: on, nextRunAt: on && graph.success ? dueAt(graph.data) : null }).where(mine);
-  return on ? "Switched on." : "Switched off.";
+  await setEnabled(id, user.id, enabled === "true");
+  return enabled === "true" ? "Switched on." : "Switched off.";
 });
 
 export const renewAddress = action(z.object({ id: f.id }), async ({ id }, user) => {

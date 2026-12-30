@@ -41,7 +41,7 @@ export default async function AutomationsPage() {
         ) : <Empty>Start with one of the examples below, or build your own from an empty page.</Empty>}
       </Panel>
       <h2 className="mt-9 mb-4 text-lg font-semibold">Start from an example</h2>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {AUTOMATION_TEMPLATES.map((t) => (
           <li key={t.id} className="flex flex-col rounded-panel border border-dashed border-edge bg-panel p-5">
             <h3 className="font-semibold">{t.name}</h3>

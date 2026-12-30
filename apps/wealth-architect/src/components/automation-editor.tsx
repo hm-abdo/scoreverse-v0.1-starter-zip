@@ -1,7 +1,7 @@
 "use client";
 import "@xyflow/react/dist/style.css";
 import { Background, BaseEdge, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Connection, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
-import { CalendarClock, CircleCheck, CircleX, Globe, Hand, ListTodo, Mail, NotebookText, Repeat, SlidersHorizontal, Sparkles, Split, Webhook } from "lucide-react";
+import { Bot, CalendarClock, CircleCheck, CircleX, Globe, Hand, ListTodo, Mail, NotebookText, Repeat, SlidersHorizontal, Sparkles, Split, Webhook } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ancestors, check, defaults, describeSchedule, freshKey, isTrigger, offered, STEP_TYPES, stepType, structure, type Graph, type GraphNode, type StepField } from "@/lib/automation";
@@ -9,7 +9,7 @@ import { saveAutomation, switchAutomation } from "@/server/actions/automations";
 import { RunStatus, RunSteps, type Run } from "./automation-status";
 import { Panel } from "./ui";
 
-const ICONS: Record<string, typeof Globe> = { manual: Hand, webhook: Webhook, schedule: CalendarClock, ai: Sparkles, http: Globe, email: Mail, task: ListTodo, records: NotebookText, condition: Split, each: Repeat, set: SlidersHorizontal };
+const ICONS: Record<string, typeof Globe> = { manual: Hand, webhook: Webhook, schedule: CalendarClock, ai: Sparkles, agent: Bot, http: Globe, email: Mail, task: ListTodo, records: NotebookText, condition: Split, each: Repeat, set: SlidersHorizontal };
 type View = { enabled: boolean; issues: Set<string | null>; results: Map<string, { status: "success" | "failed"; times: number }> };
 const ViewContext = createContext<View>({ enabled: false, issues: new Set(), results: new Map() });
 const EdgeContext = createContext<(id: string) => void>(() => {});

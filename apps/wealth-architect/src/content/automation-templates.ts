@@ -21,6 +21,14 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     ], ["start>ai", "ai>condition", "condition:yes>task", "task>email", "condition:no>task2"]),
   },
   {
+    id: "reply", name: "Reply to a request", needs: "Needs an AI key and email",
+    description: "A form sends a request. The agent writes the answer to that person, and you approve it before it is sent.",
+    graph: build([
+      ["start", "webhook", "New request arrives", 0, 60],
+      ["agent", "agent", "Prepare the reply", 250, 60, { instructions: "Write a short, friendly answer to this person in the language of their message and prepare it as an email to the address they gave. Do not promise prices or dates. If something important is missing, ask for it in the email. If it is advertising or nonsense, do nothing.", input: "{{trigger.body}}" }],
+    ], ["start>agent"]),
+  },
+  {
     id: "report", name: "Weekly review", needs: "Needs an AI key and email",
     description: "Every Monday, AI reads your open tasks, projects and study time and emails you three priorities.",
     graph: build([

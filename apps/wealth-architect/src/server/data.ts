@@ -95,3 +95,7 @@ export const getProjects = cache(async (userId: string) =>
 
 export const getVentures = cache(async (userId: string) =>
   (await getDb()).select().from(s.ventures).where(eq(s.ventures.userId, userId)).orderBy(desc(s.ventures.createdAt)));
+
+/** Actions of the agent that wait for the user's decision. */
+export const getWaiting = cache(async (userId: string) =>
+  (await getDb()).$count(s.agentActions, and(eq(s.agentActions.userId, userId), eq(s.agentActions.status, "pending"))));

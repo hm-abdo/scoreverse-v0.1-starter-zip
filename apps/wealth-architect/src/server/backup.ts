@@ -14,6 +14,7 @@ const TABLES: Record<string, PgTable & { userId: AnyPgColumn }> = {
   assets: s.assets, prices: s.prices, financials: s.financials, dividends: s.dividends, portfolios: s.portfolios, trades: s.trades, journal: s.journal, regulationChecks: s.regulationChecks,
   automations: s.automations,
   mentorThreads: s.mentorThreads, mentorMessages: s.mentorMessages,
+  agentThreads: s.agentThreads, agentMessages: s.agentMessages, agentActions: s.agentActions,
 };
 const REFERENCES = new Set(["projectId", "ventureId", "assetId", "portfolioId", "threadId"]);
 const APP = "wealth-architect-2036";
@@ -64,6 +65,9 @@ export async function restoreBackup(userId: string, backup: unknown) {
       }
       // Two installations must not both send the same emails, so automations come back switched off.
       if (name === "automations") Object.assign(out, { enabled: false, nextRunAt: null });
+      // For the same reason, nothing the agent had prepared is carried out after a restore.
+      if (name === "agentThreads") Object.assign(out, { status: "idle", worker: null, error: null });
+      if (name === "agentActions" && ["pending", "approved", "running"].includes(String(out.status))) Object.assign(out, { status: "declined", result: "Not carried out, because a backup was restored." });
       return out;
     })]);
     total += rows.length;

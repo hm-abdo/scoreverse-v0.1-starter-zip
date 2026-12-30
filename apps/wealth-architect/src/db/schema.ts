@@ -355,3 +355,40 @@ export const automationSecrets = table("automation_secrets", {
   value: text("value").notNull(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("automation_secret_name").on(t.userId, t.name)]);
+
+/* ── Agent ────────────────────────────────────────────────── */
+export const agentThreads = table("agent_threads", {
+  id: id(),
+  userId: userId(),
+  title: text("title").notNull(),
+  source: text("source", { enum: ["chat", "automation"] }).notNull().default("chat"),
+  status: text("status", { enum: ["idle", "working", "waiting", "failed"] }).notNull().default("idle"),
+  error: text("error"),
+  /** Set while the agent works, so that only one loop can continue a conversation. */
+  worker: uuid("worker"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("agent_threads_user").on(t.userId, t.updatedAt)]);
+
+export const agentMessages = table("agent_messages", {
+  id: id(),
+  userId: userId(),
+  threadId: uuid("thread_id").notNull().references(() => agentThreads.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  role: text("role", { enum: ["user", "assistant"] }).notNull(),
+  /** The content blocks as JSON text: they must go back to the AI provider unchanged. */
+  content: text("content").notNull(),
+}, (t) => [uniqueIndex("agent_message_position").on(t.threadId, t.position)]);
+
+export const AGENT_ACTION_STATUSES = ["pending", "approved", "running", "done", "failed", "declined"] as const;
+export const agentActions = table("agent_actions", {
+  id: id(),
+  userId: userId(),
+  threadId: uuid("thread_id").notNull().references(() => agentThreads.id, { onDelete: "cascade" }),
+  toolUseId: text("tool_use_id").notNull(),
+  tool: text("tool").notNull(),
+  summary: text("summary").notNull(),
+  input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+  status: text("status", { enum: AGENT_ACTION_STATUSES }).notNull(),
+  result: text("result").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("agent_action_once").on(t.threadId, t.toolUseId), index("agent_actions_user").on(t.userId, t.status)]);

@@ -73,9 +73,9 @@ export const fetchCryptoPrices = action(z.object({ assetId: f.id }), async ({ as
   }
   const parsed = z.object({ prices: z.array(z.tuple([z.number(), z.number().positive()])).min(1) }).safeParse(body);
   if (!parsed.success) throw new UserError("CoinGecko sent data in an unexpected format. No prices were changed.");
-  // Each point is taken at 00:00 UTC, so it is the close of the day before. The last point is a live price and is left out.
+  // Each point is taken at 00:00 UTC, so it is the close of the day before. The last point is a live price and is left out, even just after midnight.
   const day = 86_400_000;
-  const rows = parsed.data.prices.filter(([at]) => at % day < 3_600_000).map(([at, close]) => ({ date: new Date(Math.floor(at / day) * day - day).toISOString().slice(0, 10), close }));
+  const rows = parsed.data.prices.filter(([at], i, all) => at % day < (i === all.length - 1 ? 1 : 3_600_000)).map(([at, close]) => ({ date: new Date(Math.floor(at / day) * day - day).toISOString().slice(0, 10), close }));
   if (!rows.length) throw new UserError("CoinGecko sent no daily prices. Nothing was changed.");
   const n = await upsertPrices(user.id, assetId, rows, `CoinGecko, downloaded ${today()}`);
   return `${n} daily closes in USD downloaded from CoinGecko.`;

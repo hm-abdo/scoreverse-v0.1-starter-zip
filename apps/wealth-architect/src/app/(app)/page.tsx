@@ -3,7 +3,7 @@ import { Decade, PillarElevation } from "@/components/decade";
 import { GoalDialog, GoalList } from "@/components/goals";
 import { LogStudy } from "@/components/study";
 import { AddTask, TaskList } from "@/components/tasks";
-import { Empty, Figure, Figures, PageHeader, Panel } from "@/components/ui";
+import { Notice, Empty, Figure, Figures, PageHeader, Panel } from "@/components/ui";
 import { PILLARS } from "@/content";
 import { currentPhase } from "@/content/roadmap";
 import { addDays, today } from "@/lib/dates";
@@ -11,7 +11,7 @@ import { profit, totals } from "@/lib/finance";
 import { date, hours, money, month as fmtMonth, percent } from "@/lib/format";
 import { overallProgress, pillarStats, suggestNext } from "@/lib/learning";
 import { requireUser } from "@/server/auth";
-import { getBalance, getGoals, getLearning, getMarket, getProjects, getSettings, getTasks, getTransactions } from "@/server/data";
+import { getBalance, getGoals, getLearning, getMarket, getProjects, getSettings, getTasks, getTransactions, getWaiting } from "@/server/data";
 
 export default async function Dashboard() {
   const user = await requireUser();
@@ -20,6 +20,7 @@ export default async function Dashboard() {
   const [settings, learning, projects, tasks, tx, bal, goals, bvc, crypto] = await Promise.all([
     getSettings(user.id), getLearning(user.id), getProjects(user.id), getTasks(user.id), getTransactions(user.id, `${month}-01`), getBalance(user.id), getGoals(user.id), getMarket(user.id, "bvc"), getMarket(user.id, "crypto"),
   ]);
+  const waiting = await getWaiting(user.id);
   const stats = PILLARS.map((p) => pillarStats(p, learning.done, learning.best));
   const overall = overallProgress(learning.done, learning.best);
   const next = suggestNext(settings.allocation, learning.recent, learning.done, learning.best);
@@ -42,6 +43,7 @@ export default async function Dashboard() {
         {next && <Link className="btn btn-main" href={"lesson" in next ? `/learn/lesson/${next.lesson.lesson.id}` : `/learn/quiz/${next.quiz.id}`}>{learning.done.size ? "Continue learning" : "Start learning"}</Link>}
       </PageHeader>
 
+      {waiting > 0 && <div className="mb-6"><Notice title={`The agent is waiting for ${waiting === 1 ? "a decision" : `${waiting} decisions`}`}><Link className="link" href="/agent">Read and decide</Link></Notice></div>}
       <Decade day={now} />
 
       <div className="mt-8 grid gap-5 xl:grid-cols-[1.35fr_1fr]">

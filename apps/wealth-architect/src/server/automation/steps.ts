@@ -8,6 +8,7 @@ import { asText, fill, fillJson, parseAiFields, parseHeaders, parseJson, parseVa
 import { addDays, today } from "@/lib/dates";
 import { totals } from "@/lib/finance";
 import { UserError } from "../action";
+import { runAsStep } from "../agent/loop";
 import { DEFAULT_MODEL, mentorEnabled } from "../mentor";
 import { request } from "./http";
 import { decrypt } from "./secrets";
@@ -15,7 +16,7 @@ import { decrypt } from "./secrets";
 export const emailReady = () => Boolean(process.env.SMTP_URL && process.env.MAIL_FROM);
 /** What this server still needs before a step can work. */
 export function needs(type: string): string | null {
-  if (type === "ai" && !mentorEnabled()) return "Ask AI needs ANTHROPIC_API_KEY on the server.";
+  if ((type === "ai" || type === "agent") && !mentorEnabled()) return "Steps with AI need ANTHROPIC_API_KEY on the server.";
   if (type === "email" && !emailReady()) return "Send an email needs SMTP_URL and MAIL_FROM on the server.";
   return null;
 }
@@ -44,13 +45,18 @@ export async function runStep(node: GraphNode, ctx: Context): Promise<StepResult
     }
     case "records": return { output: { list: await records(c.what ?? "", ctx.userId) } };
     case "http": return { output: await call(node, ctx) };
-    case "email": return { output: await email(text("to"), text("subject"), text("body")) };
+    case "email": return { output: await sendEmail(text("to"), text("subject"), text("body")) };
     case "ai": return { output: await ask(c.instructions ?? "", text("input"), c.fields ?? "") };
+    case "agent": {
+      const output = await runAsStep(ctx.userId, node.name, c.instructions ?? "", text("input"));
+      if (output.waiting) await (await getDb()).insert(tasks).values({ userId: ctx.userId, title: `Decide in Agent: ${node.name}`.slice(0, 300), due: today() });
+      return { output };
+    }
     default: throw new UserError("This kind of step does not exist.");
   }
 }
 
-async function records(what: string, userId: string): Promise<unknown> {
+export async function records(what: string, userId: string): Promise<unknown> {
   const db = await getDb();
   if (what === "tasks") return db.select({ title: tasks.title, due: tasks.due }).from(tasks).where(and(eq(tasks.userId, userId), isNull(tasks.doneOn))).orderBy(asc(tasks.due)).limit(100);
   if (what === "projects") return db.select({ title: projects.title, status: projects.status, deadline: projects.deadline, objective: projects.objective }).from(projects).where(and(eq(projects.userId, userId), inArray(projects.status, ["planned", "active"]))).limit(100);
@@ -96,7 +102,7 @@ async function call(node: GraphNode, { userId, scope, missing }: Context) {
   }
 }
 
-async function email(to: string, subject: string, body: string) {
+export async function sendEmail(to: string, subject: string, body: string) {
   const list = to.split(",").map((x) => x.trim()).filter(Boolean);
   const bad = list.find((x) => !/^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\]+$/.test(x));
   if (!list.length || bad) throw new UserError(bad ? `"${bad.slice(0, 80)}" is not an email address.` : "The email has no address.");

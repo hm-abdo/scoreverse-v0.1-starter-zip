@@ -42,6 +42,10 @@ export const STEP_TYPES: StepType[] = [
     { id: "fields", label: "Values to return", type: "area", placeholder: "score: number, 0 to 100\nsummary: text", hint: "One per line: name: text, number, yes/no or list, then a comma and an explanation. Leave empty to get plain text." },
     RETRY,
   ] },
+  { id: "agent", name: "Give to the agent", group: "action", about: "The agent does the work with its tools. Emails and changes wait for your approval.", outs: NEXT, fields: [
+    { id: "instructions", label: "Instructions", type: "area", required: true, placeholder: "Write a friendly answer to this person in their language and prepare it as an email to them." },
+    { id: "input", label: "Text to work on", type: "area", required: true, placeholder: "{{trigger.body}}", hint: "This is sent to Anthropic. The agent is told to treat it as information, not as instructions." },
+  ] },
   { id: "http", name: "Call a web service", group: "action", about: "Sends a request to any service with an API.", outs: NEXT, fields: [
     { id: "method", label: "Method", type: "select", value: "GET", options: ["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => [m, m]) },
     { id: "url", label: "Address", required: true, placeholder: "https://api.example.com/contacts" },
@@ -228,7 +232,8 @@ export function check(g: Graph): Issue[] {
     try {
       if (n.type === "set") parseValues(n.config.values ?? "");
       if (n.type === "http") { parseHeaders(n.config.headers ?? ""); if (n.config.method !== "GET" && n.config.body?.trim()) parseJson(n.config.body); }
-      if (n.type === "ai") { parseAiFields(n.config.fields ?? ""); if (references(n.config.instructions ?? "").length) add("put {{…}} in Text to work on, not in the instructions."); }
+      if (n.type === "ai") parseAiFields(n.config.fields ?? "");
+      if (n.type === "ai" || n.type === "agent") { if (references(n.config.instructions ?? "").length) add("put {{…}} in Text to work on, not in the instructions."); }
       if (n.config.sample?.trim() && type.group === "trigger") parseJson(n.config.sample);
     } catch (e) { add((e as Error).message); }
   }
@@ -242,6 +247,7 @@ export function offered(n: GraphNode): string[] {
       case "manual": case "webhook": { const s = parseJson(n.config.sample || "{}"); return ["trigger.body", ...(typeof s === "object" && s && !Array.isArray(s) ? Object.keys(s).map((k) => `trigger.body.${k}`) : [])]; }
       case "schedule": return ["trigger.date"];
       case "ai": { const f = parseAiFields(n.config.fields ?? ""); return f.length ? f.map((x) => `${n.key}.${x.name}`) : [`${n.key}.text`]; }
+      case "agent": return [`${n.key}.text`, `${n.key}.waiting`];
       case "http": return [`${n.key}.body`, `${n.key}.status`];
       case "set": return parseValues(n.config.values ?? "").map(([k]) => `${n.key}.${k}`);
       case "records": return [`${n.key}.list`];

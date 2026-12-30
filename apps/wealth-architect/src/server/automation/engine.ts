@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, notInArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { automationRuns, automations, tasks } from "@/db/schema";
-import { asText, check, fill, graphSchema, nextRun, triggerOf, type Graph, type GraphNode, type Scope, type StepLog } from "@/lib/automation";
+import { asText, check, fill, graphSchema, nextRun, parseJson, triggerOf, type Graph, type GraphNode, type Scope, type StepLog } from "@/lib/automation";
 import { today } from "@/lib/dates";
 import { UserError } from "../action";
 import { runStep } from "./steps";
@@ -17,6 +17,13 @@ export function dueAt(graph: Graph, from = new Date()) {
   const t = triggerOf(graph);
   return t?.type === "schedule" ? nextRun(t.config, from, zone()) : null;
 }
+
+/** What a run started by hand works with. */
+export const sampleInput = (graph: Graph): Record<string, unknown> => {
+  const start = triggerOf(graph);
+  if (start?.type === "schedule") return { date: today(), time: new Date().toISOString() };
+  try { return { body: parseJson(start?.config.sample || "{}"), query: {} }; } catch { throw new UserError("The sample data is not valid JSON."); }
+};
 
 /** Adds a run to the queue, unless the automation has used up its runs for the last 24 hours. */
 export async function enqueue(automationId: string, source: "manual" | "webhook" | "schedule", input: Record<string, unknown>): Promise<string> {

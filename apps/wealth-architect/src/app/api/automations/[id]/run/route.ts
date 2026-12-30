@@ -3,10 +3,9 @@ import { after } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { automations } from "@/db/schema";
-import { check, graphSchema, parseJson, triggerOf } from "@/lib/automation";
-import { today } from "@/lib/dates";
+import { check, graphSchema } from "@/lib/automation";
 import { UserError } from "@/server/action";
-import { enqueue, execute } from "@/server/automation/engine";
+import { enqueue, execute, sampleInput } from "@/server/automation/engine";
 import { guard, problem } from "@/server/route";
 
 export const maxDuration = 300;
@@ -22,9 +21,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!a || !graph.success) return problem("This automation no longer exists.", 404);
   const issue = check(graph.data)[0];
   if (issue) return problem(issue.text);
-  const start = triggerOf(graph.data)!;
+
   try {
-    const run = await enqueue(id, "manual", start.type === "schedule" ? { date: today(), time: new Date().toISOString() } : { body: parseJson(start.config.sample || "{}"), query: {} });
+    const run = await enqueue(id, "manual", sampleInput(graph.data));
     after(() => execute(run));
     return Response.json({ run });
   } catch (e) {
