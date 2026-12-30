@@ -37,7 +37,7 @@ These shares can be changed. They divide learning time, never money.
 
 ## Decisions already made
 
-- Automations are the app's own system, not n8n.
+- Automations are the app's own system, not n8n. n8n is for clients who need it.
 - The agent works inside the app. It may read, add tasks, projects and notes, and create automations switched off. Sending email, reading finances, recording money, and changing, switching or running an automation wait for approval.
 - When an automation starts the agent, it only reads and adds tasks alone, because the text can come from strangers.
 - Skills guide the agent but never give it new permissions.
